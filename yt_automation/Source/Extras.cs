@@ -72,7 +72,7 @@ public partial class MainUI{
    }
    tray.Visible=true;Win.Hide();
   });
-  On("CalendarNav",()=>Page("Calendar"));On("HistoryNav",()=>Page("History"));On("SetupNav",()=>Page("Setup"));On("AddAccount",()=>Page("Accounts"));
+  On("CalendarNav",()=>Page("Calendar"));On("HistoryNav",()=>Page("History"));On("SetupNav",()=>Page("Setup"));
   On("Prev",()=>{month=month.AddMonths(-1);picked=month;CalendarView();});
   On("Next",()=>{month=month.AddMonths(1);picked=month;CalendarView();});
   On("Today",()=>{picked=DateTime.Today;month=picked.AddDays(1-picked.Day);CalendarView();});
@@ -93,14 +93,15 @@ public partial class MainUI{
   E<RadioButton>("Now").Checked+=(s,e)=>{if(C("Mode").SelectedIndex==0)C("Mode").SelectedIndex=1;};
   T("Desc").TextChanged+=(s,e)=>{int n=Encoding.UTF8.GetByteCount(T("Desc").Text.Trim());L("Bytes").Text=n+" / 5000 байт";L("Bytes").Foreground=Ink(n>5000?"#FF5757":"#A3A6B0");};
   T("Tags").TextChanged+=(s,e)=>{var a=TagsOf(T("Tags").Text);int n=a.Sum(x=>x.Length+(x.Contains(" ")?2:0))+Math.Max(0,a.Count-1);L("TagCount").Text=n+" / 500";L("TagCount").Foreground=Ink(n>500?"#FF5757":"#A3A6B0");};
-  T("VideoPath").TextChanged+=(s,e)=>{var v=T("VideoPath").Text.Trim().Trim('"');Show("PathHint",v=="");if(v!=videoFile){videoFile=null;L("FileLabel").Text="MP4, MOV, MKV, AVI, WEBM, M4V";L("FileHint").Text="";}};
-  T("VideoPath").LostFocus+=(s,e)=>{var v=T("VideoPath").Text.Trim().Trim('"');if(v!=videoFile&&File.Exists(v))Try(()=>SelectFile(v));};
+  T("VideoPath").TextChanged+=(s,e)=>{var v=T("VideoPath").Text.Trim().Trim('"');Show("PathHint",v=="");if(v!=videoFile){if(videoFile!=null&&revise==null)ResetStudio();videoFile=null;L("FileLabel").Text="MP4, MOV, MKV, AVI, WEBM, M4V";L("FileHint").Text="";}};
+  T("VideoPath").KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;Try(()=>SelectFile(T("VideoPath").Text.Trim().Trim('"')));}};
+  T("VideoPath").LostFocus+=(s,e)=>{var v=T("VideoPath").Text.Trim().Trim('"');if(revise==null&&v!=videoFile&&File.Exists(v))Try(()=>SelectFile(v));else if(videoFile!=null)Show("PathRow",false);};
  }
  void ApplyDefaults(Channel c){
   var cat=c.Categories.FirstOrDefault(x=>x.Id==c.PreferredCategory);if(cat!=null)C("Category").SelectedItem=cat;
   var pl=c.Lists.FirstOrDefault(x=>x.Id==c.PreferredList);if(pl!=null)C("Playlist").SelectedItem=pl;
   E<Slider>("Lead").Value=c.Lead>0?c.Lead:15;
-  T("Lang").Text=c.Lang??"ru";T("Targets").Text=c.Targets??"";
+  if(videoFile==null)T("Lang").Text=c.Lang??"ru";T("Targets").Text=c.Targets??"";
   C("Zone").SelectedValue=c.PreferredZone??TimeZoneInfo.Local.Id;
   T("Hour").Text=c.PreferredTime??"21:00";
   C("Audience").SelectedIndex=c.Audience;C("Artificial").SelectedIndex=c.Artificial;E<CheckBox>("Notify").IsChecked=c.Notify;
@@ -112,11 +113,13 @@ public partial class MainUI{
  }
  void Nav(string name){
   page=name;
+  if(name=="Calendar"||name=="History"||name=="Setup")L("Heading").Text=name=="Calendar"?"Календарь":name=="History"?"История":"Настройки";
   foreach(string n in new[]{"Setup","Accounts","Queue","New","Calendar","History"}){
    if(n!="History")Show(n+"Page",n==name||(n=="Queue"&&name=="History"));
-   var b=B((n=="New"?"Create":n)+"Nav");b.Foreground=Ink(n==name?"#FF4B4B":"#F9FAFE");b.BorderBrush=Ink(n==name?"#FF4B4B":"Transparent");
+   var b=B((n=="New"?"Create":n)+"Nav");b.Foreground=Ink(n==name?"#C9BFFF":"#B3B4BF");b.Background=Ink(n==name?"#302C42":"Transparent");
   }
-  Show("Subheading",name!="New");L("Subheading").Text=name=="Queue"?"Фоновая очередь работает, пока Кадр запущен. Окно можно свернуть.":name=="History"?"Завершённые операции на этом компьютере. Текущий доступ проверяйте в YouTube Studio.":name=="Calendar"?"Даты показаны по системному времени. Выберите день, чтобы увидеть ролики.":name=="Setup"?"Подключение и параметры приложения":"Каналы YouTube и профили браузера";
+  Show("Subheading",name=="Queue"||name=="History"||name=="Calendar");
+  L("Subheading").Text=name=="Queue"?"Таймер работает, пока Кадр открыт.":name=="History"?"Сохранённые операции. Проверяйте доступ в YouTube Studio.":"Время компьютера.";
   if(name=="Calendar")CalendarView();
  }
 
@@ -137,7 +140,7 @@ public partial class MainUI{
    Text(line,date.Day.ToString(),15,date.Month==month.Month?"#FAFAFA":"#838997",true);
    if(!list.Any()&&date.Month==month.Month)Text(line,"  ●",13,colors[3]);
    foreach(var g in list.GroupBy(Kind))Text(line,"  ● "+g.Count(),13,colors[g.Key]);
-   var btn=new Button{Content=line,Margin=new Thickness(5,4,5,8),Padding=new Thickness(1,9,1,5),BorderThickness=new Thickness(1),BorderBrush=Ink(date==DateTime.Today?"#FF5555":"#464853"),Background=Ink(date==picked?"#30323B":"#131720")};
+   var btn=new Button{Content=line,Margin=new Thickness(5,4,5,8),Padding=new Thickness(1,9,1,5),BorderThickness=new Thickness(1),BorderBrush=Ink(date==DateTime.Today?"#B5AAFF":"#464853"),Background=Ink(date==picked?"#30323B":"#131720")};
    btn.Click+=(s,e)=>{picked=date;month=date.AddDays(1-date.Day);CalendarView();};host.Children.Add(btn);
   }
   var day=E<StackPanel>("Agenda");day.Children.Clear();var row=new WrapPanel();day.Children.Add(row);

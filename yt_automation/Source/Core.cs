@@ -30,7 +30,7 @@ public class Channel {
  public override string ToString(){return Alias+"  ·  "+Name;}
 }
 public class Job {
- public string Lang,Targets,Created;
+ public string Lang,Targets,Created,SourceFile;
  public int Lead;
  public DateTime Starts(){return Mode==0&&Lead>0&&String.IsNullOrEmpty(Video)?Time().AddMinutes(-Lead):DateTime.MinValue;}
  public string Key=Guid.NewGuid().ToString("N"),Owner,Title,Desc,File,Image,Category,CatLabel,Playlist,ListLabel,When,Local,Zone,Video,Session;
@@ -45,7 +45,7 @@ public class Job {
  public DateTime Time(){return DateTime.Parse(When,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal);}
  public string Plan(){return Mode==0?Local+"  ·  "+When.Substring(11,5)+" UTC":new[]{"","Закрытый доступ","Доступ по ссылке","Публично сразу"}[Mode];}
 }
-public class Data { public string TranslationKey; public List<Channel> Channels=new List<Channel>();public List<Job> Jobs=new List<Job>(); }
+public class Data { public string TranslationKey,StudioKey; public List<Channel> Channels=new List<Channel>();public List<Job> Jobs=new List<Job>(); }
 public static class Util {
  public static string Json(object o){return new JavaScriptSerializer(){MaxJsonLength=32000000}.Serialize(o);}
  public static J Parse(string s){return (J)new JavaScriptSerializer(){MaxJsonLength=32000000}.DeserializeObject(s);}

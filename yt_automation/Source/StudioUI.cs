@@ -1,0 +1,266 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Speech.Synthesis;
+using System.Threading;
+using System.Threading.Tasks;
+using System.Globalization;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media.Imaging;
+
+namespace Kadr {
+public partial class MainUI {
+ Studio studio;
+ CancellationTokenSource media;
+ string rendered,autoTitle,autoDescription,autoScript;
+ long renderStamp;
+ bool manualCover,posting,settingRange;
+ bool Checked(string name){return E<CheckBox>(name).IsChecked==true;}
+ string Voice {get{return C("Voice").SelectedIndex>0?((Choice)C("Voice").SelectedItem).Id:null;}}
+ bool Effects {get{return Checked("Burn")||Voice!=null;}}
+ string CloudKey {get{return Checked("UseAI")?data.StudioKey:null;}}
+
+ void Stage(bool publish){
+  posting=publish;
+  Show("StudioPanel",!publish);Show("PublishPanel",publish);
+  Show("ExportBar",!publish);Show("SubmitBar",publish);
+  foreach(string id in new[]{"CutTab","PostTab"}){
+   bool active=(id=="PostTab")==publish;
+   B(id).Background=Ink(active?"#383941":"Transparent");
+   B(id).Foreground=Ink(active?"#F4F4F6":"#A7A8B4");
+  }
+  E<ScrollViewer>("Workspace").ScrollToTop();
+ }
+ void InitStudio(){
+  On("CutTab",()=>Stage(false));On("PostTab",()=>Stage(true));
+  E<ScrollViewer>("Workspace").SizeChanged+=(s,e)=>{
+   T("Script").Height=Math.Max(65,Math.Min(260,e.NewSize.Height-316));
+  };
+  var voices=C("Voice");
+  voices.Items.Add(new Choice("","Исходный звук"));
+  try{
+   using(var synth=new SpeechSynthesizer())
+    foreach(var voice in synth.GetInstalledVoices().Where(x=>x.Enabled)){
+     var v=voice.VoiceInfo;
+     voices.Items.Add(new Choice(v.Name,v.Name.Replace("Microsoft ","").Replace(" Desktop","")+"  ·  "+v.Culture.Name));
+    }
+  }catch(Exception){L("StudioStatus").Text="Не удалось загрузить голоса Windows.";}
+  voices.SelectedIndex=0;
+  voices.SelectionChanged+=(s,e)=>{Show("Mix",Voice!=null);Show("Listen",Voice!=null);InvalidateRender();};
+  foreach(string n in new[]{"Mix","Burn"}){
+   E<CheckBox>(n).Checked+=(s,e)=>InvalidateRender();
+   E<CheckBox>(n).Unchecked+=(s,e)=>InvalidateRender();
+  }
+  T("Script").TextChanged+=(s,e)=>{Show("ScriptHint",T("Script").Text.Length==0);if(Effects)InvalidateRender();};
+  T("ClipStart").TextChanged+=(s,e)=>ChangeRange();
+  T("ClipLength").TextChanged+=(s,e)=>ChangeRange();
+  C("Framing").SelectionChanged+=(s,e)=>ChangeFraming();
+  foreach(string field in new[]{"ClipStart","ClipLength","Lang"})T(field).KeyDown+=(s,e)=>{
+   if(e.Key==System.Windows.Input.Key.Enter&&videoFile!=null){e.Handled=true;AnalyzeMovie(false);}
+  };
+  T("Lang").TextChanged+=(s,e)=>ChangeRange();
+  On("EditPath",()=>{Show("PathRow",true);T("VideoPath").Focus();T("VideoPath").SelectAll();});
+  On("Render",()=>{if(rendered==null)RenderMovie();else TryPlay();});
+  On("ApplyClip",()=>AnalyzeMovie(false));
+  On("ShowFolder",()=>{if(rendered!=null)Open(Path.GetDirectoryName(rendered));});
+  On("Listen",ListenVoice);
+  On("PreviewMovie",TryPlay);
+  On("Analyze",()=>AnalyzeMovie(false));
+  On("StopMedia",()=>{if(media!=null)media.Cancel();});
+  On("RefreshDesc",()=>GenerateText(false));
+  On("WriteScript",()=>GenerateText(true));
+  On("SaveAI",()=>{
+   var field=E<PasswordBox>("AIKey");string key=field.Password.Trim();
+   if(key.Length<20||key.Any(Char.IsWhiteSpace))throw new Exception("Проверьте ключ OpenAI API.");
+   data.StudioKey=key;Save();field.Clear();UpdateKey();
+  });
+  On("ClearAI",()=>{data.StudioKey=null;Save();E<PasswordBox>("AIKey").Clear();UpdateKey();});
+  UpdateKey();
+  MediaState(false,"До 3 минут · MP4");
+  Win.Closed+=(s,e)=>{if(media!=null)media.Cancel();};
+ }
+ async void ListenVoice(){
+  var voice=Voice;if(voice==null)return;
+  B("Listen").IsEnabled=false;
+  try{
+   await Task.Run(()=>{
+    using(var synth=new SpeechSynthesizer()){
+     synth.SelectVoice(voice);
+     synth.Speak(synth.Voice.Culture.TwoLetterISOLanguageName=="ru"?"Так будет звучать ваш ролик.":"Here is a sample of this voice.");
+    }
+   });
+  }catch(Exception e){Notice(Util.Friendly(e),true);}
+  finally{B("Listen").IsEnabled=true;}
+ }
+ void UpdateKey(){
+  bool has=!String.IsNullOrEmpty(data.StudioKey);
+  if(!has)E<CheckBox>("UseAI").IsChecked=false;
+  E<CheckBox>("UseAI").IsEnabled=has&&media==null;
+  L("AIStatus").Text=has?"Ключ сохранён для текущего пользователя Windows.":"Без ключа — локальная расшифровка и выдержка из речи.";
+  B("RefreshDesc").Content=has?"Описание с ИИ":"Из текста";
+  B("WriteScript").Content=has?"Сценарий с ИИ":"Подключить ИИ";
+ }
+ void TryPlay(){
+  try{Open(UploadFile());}
+  catch{InvalidateRender();throw;}
+ }
+ void InvalidateRender(){
+  rendered=null;B("Render").Content="Собрать Short";Show("PreviewMovie",false);Show("ShowFolder",false);
+  if(media==null&&studio!=null)L("StudioStatus").Text="Настройки изменились. Соберите Short заново.";
+ }
+ async void ChangeFraming(){
+  if(media!=null||studio==null||revise!=null)return;
+  var draft=studio;var task=media=new CancellationTokenSource();
+  bool fit=C("Framing").SelectedIndex==0;
+  InvalidateRender();MediaState(true,"Обновляю кадр…");
+  try{
+   await Task.Run(()=>draft.Reframe(fit,task.Token));
+   if(task!=media||task.IsCancellationRequested)return;
+   ShowFrame(draft);L("StudioStatus").Text="Кадр обновлён.";
+  }catch(Exception e){if(task==media)L("StudioStatus").Text=Util.Friendly(e);}
+  finally{
+   if(task==media&&draft.Fit!=fit)C("Framing").SelectedIndex=draft.Fit?0:1;
+   EndMedia(task);
+  }
+ }
+ void ChangeRange(){
+  if(settingRange||videoFile==null||revise!=null)return;
+  studio=null;InvalidateRender();E<Image>("Frame").Source=null;
+  L("ClipTime").Text="—";Show("ApplyClip",media==null);
+  if(!manualCover){SelectImage(null);manualCover=false;}
+  if(T("Script").Text==autoScript)T("Script").Clear();
+  if(T("Desc").Text==autoDescription)T("Desc").Clear();
+  if(media==null)L("StudioStatus").Text="Обновите фрагмент или соберите Short.";
+ }
+ void ResetStudio(){
+  if(media!=null){media.Cancel();media=null;}
+  videoFile=null;
+  settingRange=true;
+  T("ClipStart").Text="0";T("ClipLength").Text="180";
+  settingRange=false;
+  Show("ApplyClip",false);Show("SourceRow",false);Show("PathRow",true);Show("DropPrompt",true);
+  studio=null;InvalidateRender();T("Script").Clear();
+  E<Image>("Frame").Source=null;L("ClipTime").Text="00:00";
+  if(T("Title").Text==autoTitle)T("Title").Clear();
+  if(T("Desc").Text==autoDescription)T("Desc").Clear();
+  autoTitle=autoDescription=autoScript=null;
+  SelectImage(null);manualCover=false;
+  MediaState(false,"До 3 минут · MP4");
+ }
+ void MediaState(bool active,string status){
+  E<CheckBox>("UseAI").IsEnabled=!active&&!String.IsNullOrEmpty(data.StudioKey);
+  Show("ApplyClip",!active&&studio==null&&videoFile!=null&&revise==null);
+  Show("StopMedia",active);Show("MediaProgress",active);
+  foreach(string id in new[]{"WriteScript","RefreshDesc","ClipControls","Lang","SaveAI","ClearAI","ChannelPick"})
+   E<FrameworkElement>(id).IsEnabled=!active&&revise==null;
+  B("Submit").IsEnabled=!active;
+  B("Render").IsEnabled=B("Analyze").IsEnabled=!active&&videoFile!=null;
+  L("StudioStatus").Text=status;
+ }
+ static double SecondsValue(string input){
+  double value;
+  if(!double.TryParse(input.Trim().Replace(',','.'),NumberStyles.AllowDecimalPoint,CultureInfo.InvariantCulture,out value))
+   throw new Exception("Введите начало и длительность в секундах, например 12,5.");
+  return value;
+ }
+ void ShowFrame(Studio draft){
+  if(draft.Preview==null)return;
+  var image=new BitmapImage();
+  image.BeginInit();image.CacheOption=BitmapCacheOption.OnLoad;
+  image.UriSource=new Uri(draft.Preview);image.EndInit();image.Freeze();
+  E<Image>("Frame").Source=image;
+  if(!manualCover&&draft.Cover!=null&&thumbFile!=draft.Cover)
+   Try(()=>{SelectImage(draft.Cover);manualCover=false;});
+  L("ClipTime").Text=TimeSpan.FromSeconds(Math.Ceiling(draft.Seconds)).ToString(@"mm\:ss");
+ }
+ async void AnalyzeMovie(bool export){
+  if(media!=null||revise!=null)return;
+  if(videoFile==null){Notice("Выберите видео.");return;}
+  var task=media=new CancellationTokenSource();
+  string title=T("Title").Text,lang=T("Lang").Text.Trim(),key=CloudKey;
+  string before=T("Desc").Text,priorScript=T("Script").Text;
+  bool updateScript=priorScript==""||priorScript==autoScript;
+  bool ready=false;
+  try{
+   studio=null;InvalidateRender();Show("DropPrompt",false);
+   MediaState(true,"Подготовка фрагмента…");
+   if(before!=""&&before!=autoDescription)key=null;
+   var draft=new Studio(videoFile,SecondsValue(T("ClipStart").Text),SecondsValue(T("ClipLength").Text),C("Framing").SelectedIndex==0);
+   Action<string> progress=message=>Win.Dispatcher.BeginInvoke(new Action(()=>{
+    if(task!=media)return;
+    L("StudioStatus").Text=message;
+    if(E<Image>("Frame").Source==null)Try(()=>ShowFrame(draft));
+   }));
+   await Task.Run(()=>draft.Analyze(title,lang,key,wire,progress,task.Token));
+   if(task!=media||task.IsCancellationRequested)return;
+   if(T("Lang").Text.Trim()!=lang){L("StudioStatus").Text="Язык изменился. Обновите фрагмент.";return;}
+   studio=draft;ShowFrame(draft);
+   settingRange=true;
+   T("ClipLength").Text=draft.Seconds.ToString("0.###",CultureInfo.InvariantCulture);
+   settingRange=false;
+   if(updateScript&&T("Script").Text==priorScript)T("Script").Text=autoScript=draft.Script;
+   if(T("Desc").Text==before&&(before==""||before==autoDescription))T("Desc").Text=autoDescription=draft.Description;
+   var duration=TimeSpan.FromSeconds(draft.SourceSeconds);
+   L("FileHint").Text=duration.ToString(@"hh\:mm\:ss")+"   ·   "+(new FileInfo(videoFile).Length/1048576d).ToString("0.#")+" МБ";
+   bool shorter=draft.Start>0||draft.Seconds<draft.SourceSeconds;
+   L("StudioStatus").Text=shorter?"Выбрано: "+draft.Start.ToString("0.###")+" – "+(draft.Start+draft.Seconds).ToString("0.###")+" с из "+draft.SourceSeconds.ToString("0.###")+" с.":"Фрагмент готов к монтажу.";
+   if(draft.Warning!="")Notice(draft.Warning,true);
+   ready=true;
+  }catch(Exception e){if(task==media)L("StudioStatus").Text=task.IsCancellationRequested?"Анализ остановлен.":Util.Friendly(e);}
+  finally{EndMedia(task);}
+  if(ready&&export)RenderMovie();
+ }
+ void EndMedia(CancellationTokenSource task){
+  if(task==media){
+   media=null;MediaState(false,task.IsCancellationRequested?"Операция остановлена.":L("StudioStatus").Text);
+  }
+  task.Dispose();
+ }
+ async void GenerateText(bool narration){
+  if(media!=null||revise!=null)return;
+  string key=data.StudioKey;
+  if(narration&&String.IsNullOrEmpty(key)){Page("Setup");E<PasswordBox>("AIKey").Focus();return;}
+  if(studio==null){Notice("Выберите видео и обновите фрагмент.",true);return;}
+  var field=T(narration?"Script":"Desc");string before=field.Text;
+  if(before!=""&&before!=(narration?autoScript:autoDescription)&&!Ask("Заменить ваш текст новым черновиком?"))return;
+  var task=media=new CancellationTokenSource();var draft=studio;
+  string title=T("Title").Text,lang=T("Lang").Text,script=T("Script").Text;
+  MediaState(true,narration?"Пишу сценарий…":"Создаю описание…");
+  try{
+   draft.Check();
+   var result=await Task.Run(()=>String.IsNullOrEmpty(key)?Studio.Draft(title,script):draft.Generate(wire,key,title,script,lang,task.Token,narration));
+   if(task==media&&!task.IsCancellationRequested&&field.Text==before&&draft==studio){
+    if(narration)autoScript=result;else autoDescription=result;
+    field.SelectAll();field.SelectedText=result;field.CaretIndex=result.Length;
+    L("StudioStatus").Text=narration?(Voice==null?"Сценарий готов. Выберите голос для озвучки.":"Сценарий готов. Соберите Short."):"Описание обновлено.";
+   }
+  }catch(Exception e){if(task==media)L("StudioStatus").Text=Util.Friendly(e);}
+  finally{EndMedia(task);}
+ }
+ async void RenderMovie(){
+  if(media!=null||revise!=null)return;
+  if(studio==null){AnalyzeMovie(true);return;}
+  var draft=studio;var task=media=new CancellationTokenSource();
+  string voice=Voice,script=T("Script").Text;bool burn=Checked("Burn"),mix=Checked("Mix");
+  MediaState(true,"Собираю вертикальный MP4…");
+  try{
+   string file=await Task.Run(()=>draft.Render(script,voice,burn,mix,task.Token));
+   if(task!=media||task.IsCancellationRequested)return;
+   if(draft!=studio||script!=T("Script").Text||voice!=Voice||burn!=Checked("Burn")||mix!=Checked("Mix")){
+    L("StudioStatus").Text="Настройки изменились. Соберите Short заново.";return;
+   }
+   rendered=file;B("Render").Content="Смотреть Short";renderStamp=File.GetLastWriteTimeUtc(file).Ticks;
+   Show("PreviewMovie",true);Show("ShowFolder",true);B("PreviewMovie").ToolTip=file;
+   L("StudioStatus").Text="Готово  ·  "+Path.GetFileName(file);
+  }catch(Exception e){if(task==media)L("StudioStatus").Text=Util.Friendly(e);}
+  finally{EndMedia(task);}
+ }
+ string UploadFile(){
+  if(media!=null)throw new Exception("Дождитесь окончания подготовки.");
+  if(rendered==null||studio==null||!File.Exists(rendered)||File.GetLastWriteTimeUtc(rendered).Ticks!=renderStamp)
+   throw new Exception("Сначала соберите Short во вкладке «Монтаж».");
+  studio.Check();return rendered;
+ }
+}
+}

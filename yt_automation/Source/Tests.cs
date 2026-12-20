@@ -54,12 +54,14 @@ public partial class MainUI {
   Console.WriteLine("PASS WPF queue, parallel processing wait, vault and schedule change conflict");
  }
  public Job Populate(string v,string thumb){
-  Page("New");SelectFile(v);SelectImage(thumb);
+  Page("New");SelectFile(v,false);SelectImage(thumb);
   T("Title").Text="Одна ночь в пустом доме";T("Desc").Text="Съёмка погони и проверка игры в Roblox.\nГлава 1 — Ночной маршрут.";
   T("Tags").Text="игры, Roblox, игры, короткое видео";
   C("Playlist").SelectedIndex=1;C("Audience").SelectedIndex=1;C("Artificial").SelectedIndex=1;
   C("Category").SelectedIndex=1;C("Zone").SelectedValue="Romance Standard Time";
-  return Form();
+  // This queue fixture stands in for an already exported Short. StudioTests encodes real files.
+  studio=new Studio(v);rendered=v;renderStamp=File.GetLastWriteTimeUtc(v).Ticks;
+  Stage(true);return Form();
  }
  public void Capture(string name,int w=1210,int h=875){
   var size=new Size(w,h);
@@ -167,7 +169,7 @@ class Tests {
    g.Clear(System.Drawing.Color.MidnightBlue);g.FillEllipse(System.Drawing.Brushes.Coral,280,80,170,170);bitmap.Save(img,System.Drawing.Imaging.ImageFormat.Png);
   }
   var empty=new Data();var vault=new Vault(Path.GetFullPath("testing"));
-  var ui=new MainUI(vault,empty);ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
+  var ui=new MainUI(vault,empty);ui.Capture("start",980,710);ui.Capture("compact",830,560);ui.Page("Accounts");ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
   var path="testing/client.json";
   File.WriteAllText(path,"{\"web\":{\"client_id\":\"bad\"}}");Reject(()=>Auth.Read("a",path),"web");
   File.WriteAllText(path,"{\"installed\":{\"client_id\":\"mock.apps.googleusercontent.com\",\"client_secret\":\"TEST_SECRET\",\"token_uri\":\"http://example.invalid/\"}}");
@@ -216,6 +218,7 @@ class Tests {
   SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(ui.Win.Dispatcher));
   ui.PumpTest(sample);
   Loop();
+  if(Environment.GetCommandLineArgs().Contains("--media"))ui.StudioTest();
   Console.WriteLine("ALL TESTS PASSED");
  }
 }

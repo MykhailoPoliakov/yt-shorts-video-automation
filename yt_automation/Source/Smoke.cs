@@ -13,7 +13,7 @@ class Smoke {
   try{
    var app=new Application();
    var ui=new MainUI(new Vault(Path.GetFullPath("testing/launch")),new Data());
-   if(ui.E<TextBlock>("Heading").Text!="Каналы")throw new Exception("Startup");
+   if(ui.E<TextBlock>("Heading").Text!="Новая публикация")throw new Exception("Startup");
    foreach(string key in new[]{"QueueNav","CalendarNav","HistoryNav","SetupNav","CreateNav","AccountsNav"}){
     ui.E<Button>(key).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Console.WriteLine(key+" => "+ui.E<TextBlock>("Heading").Text);

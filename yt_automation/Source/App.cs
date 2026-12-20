@@ -32,7 +32,7 @@ public partial class MainUI {
  static Brush Ink(string s){return (Brush)new BrushConverter().ConvertFromString(s);}
  void Try(Action a){try{a();}catch(Exception e){Notice(Util.Friendly(e),true);}}
  public void Notice(string msg,bool fail=false){
-  Show("Notice",true);E<Border>("Notice").Background=Ink(fail?"#FDE7E9":"#E3F2EA");L("NoticeText").Foreground=Ink(fail?"#961931":"#1E5945");L("NoticeText").Text=msg;
+  Show("Notice",true);E<Border>("Notice").Background=Ink(fail?"#452630":"#2F2C45");L("NoticeText").Foreground=Ink(fail?"#FFB6BE":"#D9D3FF");L("NoticeText").Text=msg;
  }
  bool Ask(string text,string label="Подтверждение"){return MessageBox.Show(Win,text,label,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;}
  static void Open(string link){Process.Start(new ProcessStartInfo(link){UseShellExecute=true});}
@@ -41,9 +41,10 @@ public partial class MainUI {
   vault=v;data=d;
   using(Stream s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))Root=(Grid)XamlReader.Load(s);
   var area=SystemParameters.WorkArea;
-  Win=new Window{Title="Кадр  /  Публикации YouTube",Content=Root,Width=Math.Min(1230,area.Width),Height=Math.Min(920,area.Height),MinWidth=Math.Min(area.Width,985),MinHeight=Math.Min(600,area.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#0E1117")};
-  if(area.Width<975)Root.LayoutTransform=new ScaleTransform((area.Width-25)/985,(area.Width-25)/985);
+  Win=new Window{Title="Кадр  /  Shorts",Content=Root,Width=Math.Min(1000,area.Width),Height=Math.Min(750,area.Height),MinWidth=Math.Min(area.Width,830),MinHeight=Math.Min(600,area.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#141518")};
+  if(area.Width<830)Root.LayoutTransform=new ScaleTransform((area.Width-25)/830,(area.Width-25)/830);
   Win.Closing+=(s,e)=>{
+   if(media!=null&&!quitting){if(!Ask("Остановить подготовку ролика и выйти?")){e.Cancel=true;return;}media.Cancel();}
    if(!busy&&!connecting){if(!quitting&&data.Jobs.Any(x=>Waiting(x)&&!x.Committed)&&!Ask("Есть незавершённые задания. При выходе таймер остановится до следующего запуска. Закрыть программу?"))e.Cancel=true;return;}
    e.Cancel=true;
    if(!quitting&&Ask("Идёт операция. Остановить её и закрыть программу? Незавершённые ролики можно продолжить из очереди.")){
@@ -58,10 +59,11 @@ public partial class MainUI {
   On("GoogleAccess",()=>Open("https://myaccount.google.com/connections"));
   On("Help",()=>Open("https://console.cloud.google.com/auth/clients"));
   On("PickJson",()=>Pick("OAuth JSON|*.json",SelectJson));Drop("JsonDrop",SelectJson);
-  On("PickFile",()=>Pick("Видео|*.mp4;*.mov;*.webm;*.mkv;*.avi;*.wmv;*.mpeg;*.mpg;*.m4v;*.3gp",SelectFile));Drop("FileDrop",SelectFile);
+  Action chooseVideo=()=>Pick("Видео|*.mp4;*.mov;*.webm;*.mkv;*.avi;*.wmv;*.mpeg;*.mpg;*.m4v;*.3gp",SelectFile);
+  On("PickFile",chooseVideo);On("ReplaceFile",chooseVideo);Drop("FileDrop",SelectFile);
   On("PickImage",()=>Pick("Превью|*.jpg;*.jpeg;*.png",SelectImage));Drop("ImageDrop",SelectImage);On("RemoveImage",()=>SelectImage(null));
   On("Connect",()=>Connect(null));On("CancelLogin",()=>{if(connecting&&op!=null)op.Cancel();});
-  InitExtra();On("Submit",Submit);On("AbortEdit",()=>Edit(null));
+  InitExtra();InitStudio();On("Submit",Submit);On("AbortEdit",()=>Edit(null));
   C("ChannelPick").SelectionChanged+=(s,e)=>FillOptions();
   T("Title").TextChanged+=(s,e)=>L("TitleCount").Text=T("Title").Text.Length+" / 100";
   E<DatePicker>("Day").SelectedDate=DateTime.Today.AddDays(1);
@@ -70,13 +72,12 @@ public partial class MainUI {
   E<DatePicker>("Day").SelectedDateChanged+=(s,e)=>ShowWhen();
   E<DatePicker>("Day").DateValidationError+=(s,e)=>{e.ThrowException=false;Notice("Неверная дата. Выберите день в календаре.",true);};
   T("Hour").TextChanged+=(s,e)=>ShowWhen();C("Zone").SelectionChanged+=(s,e)=>ShowWhen();C("Mode").SelectionChanged+=(s,e)=>ShowWhen();
-  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};timer.Tick+=(s,e)=>{Clock();if(page=="Calendar")CalendarView();if(page=="New")ShowWhen();};timer.Start();Clock();ShowWhen();FillChannels(null);
+  var timer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(15)};timer.Tick+=(s,e)=>{if(page=="Calendar")CalendarView();if(page=="New")ShowWhen();};timer.Start();ShowWhen();FillChannels(null);
   var retry=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
   retry.Tick+=(s,e)=>Tick();retry.Start();
   foreach(var j in data.Jobs)if(!j.Committed&&j.State!="Ошибка"&&j.State!="Ожидает старта"){j.State="На паузе";j.Note="Нажмите «Продолжить» для проверки состояния на YouTube.";}
-  Page(data.Channels.Count==0?"Accounts":data.Jobs.Any(j=>!j.Committed)?"Queue":"New");
+  Page("New");
  }
- void Clock(){L("Clock").Text=DateTime.Now.ToString("d MMMM  ·  HH:mm",new CultureInfo("ru-RU"));L("ZoneName").Text="Системное время  UTC"+DateTimeOffset.Now.ToString("zzz");}
  void Drop(string name,Action<string> select){
   var box=E<Border>(name);
   box.DragOver+=(s,e)=>{e.Effects=e.Data.GetDataPresent(DataFormats.FileDrop)?DragDropEffects.Copy:DragDropEffects.None;e.Handled=true;};
@@ -84,27 +85,33 @@ public partial class MainUI {
  }
  void Pick(string filter,Action<string> a){var dlg=new OpenFileDialog{Filter=filter,CheckFileExists=true};if(dlg.ShowDialog(Win)==true)a(dlg.FileName);}
  void SelectJson(string path){if(!path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))throw new Exception("Выберите JSON-файл.");jsonFile=path;L("JsonName").Text=Path.GetFileName(path);Show("Notice",false);}
- void SelectFile(string path){
-  Util.Mime(path);var f=new FileInfo(path);
-  if(String.IsNullOrWhiteSpace(T("Title").Text)||T("Title").Text==Path.GetFileNameWithoutExtension(videoFile??""))T("Title").Text=Path.GetFileNameWithoutExtension(path);
+ void SelectFile(string path){SelectFile(path,true);}
+ void SelectFile(string path,bool analyze){
+  if(revise!=null)throw new Exception("Сначала завершите перенос.");
+  path=Path.GetFullPath(path);Util.Mime(path);var f=new FileInfo(path);if(!f.Exists)throw new Exception("Файл не найден.");
+  if(videoFile!=null&&videoFile!=path)ResetStudio();
+  if(String.IsNullOrWhiteSpace(T("Title").Text)||T("Title").Text==Path.GetFileNameWithoutExtension(videoFile??""))T("Title").Text=autoTitle=Path.GetFileNameWithoutExtension(path);
   videoFile=path;T("VideoPath").Text=path;L("FileLabel").Text=f.Name;L("FileLabel").ToolTip=path;L("FileHint").Text=(f.Length/1048576d).ToString("0.##")+" МБ  ·  "+f.Extension.Trim('.').ToUpperInvariant();Show("Notice",false);
+  Show("PathRow",false);Show("SourceRow",true);Show("DropPrompt",false);
+  Stage(false);
+  if(analyze)AnalyzeMovie(Effects);
  }
  void SelectImage(string path){
-  BitmapImage img=null;if(path!=null){
+  manualCover=true;BitmapImage img=null;if(path!=null){
    Util.ValidateImage(path);img=new BitmapImage();img.BeginInit();img.CacheOption=BitmapCacheOption.OnLoad;img.CreateOptions=BitmapCreateOptions.IgnoreImageCache;img.DecodePixelWidth=380;img.UriSource=new Uri(path);img.EndInit();img.Freeze();
   }
-  E<Image>("Thumb").Source=img;thumbFile=path;Show("RemoveImage",path!=null);Show("ImageHint",path==null);B("PickImage").Content=path==null?"Выбрать превью":"Заменить";
+  E<Image>("Thumb").Source=img;thumbFile=path;Show("RemoveImage",path!=null);Show("ImageHint",path==null);B("PickImage").Content=path==null?"Выбрать":"Заменить";
  }
  public void Page(string name){
-  bool redirect=name=="New"&&data.Channels.Count==0;if(redirect)name="Accounts";
-  Show("Notice",false);Show("NewPage",name=="New");Show("AccountsPage",name=="Accounts");Show("QueuePage",name=="Queue");
+  Show("Notice",false);
   E<ScrollViewer>("Scroll").ScrollToTop();
   L("Heading").Text=name=="New"?(revise!=null?"Перенос публикации":"Новая публикация"):name=="Queue"?"Очередь публикаций":"Каналы";
-  L("Subheading").Text=name=="New"?"Проверьте канал и время выхода перед отправкой.":name=="Queue"?"Статусы загрузок на этом компьютере. Актуальный доступ виден в Studio.":"Подключайте каналы по отдельности и переключайтесь между ними.";
   Nav(name);if(name=="Accounts")AccountCards();RenderJobs();
-  if(redirect)Notice("Для первой публикации подключите канал YouTube.");
+  Show("Scroll",name!="New");
+  if(name=="New")Stage(posting||revise!=null);
  }
  public void FillChannels(string selected){
+  Show("NoChannel",data.Channels.Count==0);ShowWhen();
   C("ChannelPick").ItemsSource=null;C("ChannelPick").ItemsSource=data.Channels.ToArray();
   C("ChannelPick").SelectedItem=data.Channels.FirstOrDefault(x=>x.Id==selected)??data.Channels.FirstOrDefault();FillOptions();
  }
@@ -182,8 +189,8 @@ public partial class MainUI {
  void ShowWhen(){
   bool plan=C("Mode").SelectedIndex==0;Show("Schedule",plan);Show("Mode",!plan);
   E<RadioButton>(plan?"Timed":"Now").IsChecked=true;L("LeadNumber").Text=Lead()+" мин";
-  B("Submit").Content=plan?"Проверить и запланировать":"Проверить и загрузить";
-  L("Explain").Text=plan?"Загрузка начнётся по таймеру. До статуса «Запланировано» оставьте приложение открытым.":"Перед отправкой вы увидите канал и выбранный доступ.";
+  B("Submit").Content=data.Channels.Count==0?"Подключить канал":plan?"Проверить расписание":"Проверить и загрузить";
+  L("Explain").Text=plan?"До подтверждения расписания оставьте Кадр открытым.":"Перед отправкой вы увидите канал и выбранный доступ.";
   if(plan)try{var utc=TimeValue();var zone=TimeZoneInfo.FindSystemTimeZoneById((string)C("Zone").SelectedValue);var start=utc.AddMinutes(-Lead());L("WhenText").Text=(start<=DateTime.UtcNow?"Сразу после подтверждения":"В "+TimeZoneInfo.ConvertTimeFromUtc(start,zone).ToString("HH:mm (dd.MM)"))+" начнётся закрытая загрузка. Выход в "+TimeZoneInfo.ConvertTimeFromUtc(utc,zone).ToString("HH:mm (dd.MM)")+".";}catch(Exception e){L("WhenText").Text=e.Message;}
  }
  Job Form(){
@@ -191,7 +198,7 @@ public partial class MainUI {
   var cat=C("Category").SelectedItem as Choice;var list=C("Playlist").SelectedItem as Choice;
   if(cat==null)throw new Exception("Обновите список категорий на вкладке «Каналы».");
   var path=T("VideoPath").Text.Trim().Trim('"');if(path!=videoFile&&File.Exists(path))SelectFile(path);
-  var j=new Job{Created=Util.Utc(DateTime.UtcNow),Targets=Languages(),Lang=T("Lang").Text.Trim(),Owner=ch.Id,File=videoFile,Image=thumbFile,Title=T("Title").Text.Trim(),Desc=T("Desc").Text.Trim(),
+  var j=new Job{Created=Util.Utc(DateTime.UtcNow),Targets=Languages(),Lang=T("Lang").Text.Trim(),Owner=ch.Id,SourceFile=videoFile,File=UploadFile(),Image=thumbFile,Title=T("Title").Text.Trim(),Desc=T("Desc").Text.Trim(),
    Tags=TagsOf(T("Tags").Text),
    Category=cat.Id,CatLabel=cat.Title,Playlist=list==null?"":list.Id,ListLabel=list==null?"":list.Title,
    Mode=C("Mode").SelectedIndex,Audience=new[]{"","no","yes"}[C("Audience").SelectedIndex],Artificial=new[]{"","no","yes"}[C("Artificial").SelectedIndex],Notify=E<CheckBox>("Notify").IsChecked==true};
@@ -209,6 +216,7 @@ public partial class MainUI {
  Job Copy(Job a){return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Job>(Util.Json(a));}
  void Submit(){
   if(connecting)throw new Exception("Сначала завершите вход в Google.");
+  if(data.Channels.Count==0){Page("Accounts");return;}
   Job j=null;
   if(revise!=null){
    var prior=data.Jobs.FirstOrDefault(x=>x.Key==revise);
@@ -217,9 +225,10 @@ public partial class MainUI {
    Plan(j);j.FinalSent=false;
   }else{
    j=Form();
-   if(data.Jobs.Any(x=>x.File==j.File&&x.Stamp==j.Stamp&&x.Owner==j.Owner)&&!Ask("Это видео уже есть в истории этого канала. Загрузить ещё один экземпляр?"))return;
+   if(data.Jobs.Any(x=>(x.File==j.File&&x.Stamp==j.Stamp||String.Equals(x.SourceFile??x.File,j.SourceFile,StringComparison.OrdinalIgnoreCase))&&x.Owner==j.Owner)&&!Ask("Это видео уже есть в истории этого канала. Загрузить ещё один экземпляр?"))return;
   }
   string text="Канал   "+NameOf(j)+"\nВидео   "+j.Title+"\nВыход   "+j.Plan()+"\nКатегория   "+j.CatLabel+"\nПлейлист   "+j.ListLabel+"\nПревью   "+(String.IsNullOrEmpty(j.Image)?"Автоматическое":Path.GetFileName(j.Image))+"\nДля детей   "+(j.Audience=="yes"?"Да":"Нет")+"\n\n"+(j.Mode==0?"После обработки YouTube опубликует видео автоматически в указанное время.":j.Mode==3?"Видео станет общедоступным после загрузки.":"Файл будет загружен с указанным доступом.")+"\n\nПодтвердить отправку на YouTube?";
+  if(revise==null&&rendered!=null)text+="\n\nМонтаж: "+Path.GetFileName(rendered)+" · "+(Voice??"исходный звук")+(Checked("Burn")?" · субтитры":"");
   if(j.Mode==0&&String.IsNullOrEmpty(j.Video))text+="\n\nНачало загрузки  "+(j.Starts()<=DateTime.UtcNow?"сразу":j.Starts().ToLocalTime().ToString("dd.MM.yyyy HH:mm")+" по времени ПК")+"\nДо подтверждения расписания оставьте Кадр запущенным и компьютер включённым.";
   if(!String.IsNullOrEmpty(j.PriorWhen))text="Перенести публикацию «"+j.Title+"»?\nКанал   "+NameOf(j)+"\nНовая дата   "+j.Plan()+"\n\nПока YouTube не подтвердит изменение, действует прежнее расписание.";
   if(!String.IsNullOrEmpty(j.Targets)&&String.IsNullOrEmpty(j.Video))text+="\n\nТекст будет отправлен в Google Cloud Translation. Возможна плата. Языки  "+j.Targets;
@@ -228,25 +237,29 @@ public partial class MainUI {
   j.State=j.Starts()>DateTime.UtcNow?"Ожидает старта":"В очереди";j.Note="";
   if(revise!=null){data.Jobs[data.Jobs.FindIndex(x=>x.Key==revise)]=j;Edit(null);}
   else{
-   data.Jobs.Add(j);videoFile=null;T("VideoPath").Clear();SelectImage(null);T("Title").Clear();T("Desc").Clear();T("Tags").Clear();L("FileLabel").Text="Перетащите видео";L("FileLabel").ToolTip=null;L("FileHint").Text="MP4, MOV, WEBM и другие";
+   data.Jobs.Add(j);ResetStudio();videoFile=null;T("VideoPath").Clear();T("Title").Clear();T("Desc").Clear();T("Tags").Clear();L("FileLabel").ToolTip=null;
    C("Audience").SelectedIndex=0;C("Artificial").SelectedIndex=0;C("Mode").SelectedIndex=0;C("Playlist").SelectedIndex=0;E<CheckBox>("Notify").IsChecked=false;FillOptions();
   }
   Save();Page("Queue");Pump();
  }
  void Edit(Job j){
-  revise=j==null?null:j.Key;
+  ResetStudio();revise=j==null?null:j.Key;
+  E<Border>("ImageDrop").AllowDrop=j==null;E<Border>("FileDrop").AllowDrop=j==null;
+  B("CutTab").IsEnabled=j==null;B("RefreshDesc").IsEnabled=j==null;
+  E<StackPanel>("Advanced").IsEnabled=j==null;Stage(j!=null);MediaState(false,"До 3 минут · MP4");
   Show("AbortEdit",j!=null);E<Border>("Fields").IsEnabled=j==null;
   foreach(string n in new[]{"Timed","Now","Defaults","PickImage","RemoveImage","Lang","Targets","ChannelPick","Mode","Category","Playlist","Audience","Artificial","Notify"})E<Control>(n).IsEnabled=j==null;
   if(j==null){
    T("Title").Clear();T("Desc").Clear();T("Tags").Clear();C("Audience").SelectedIndex=0;C("Artificial").SelectedIndex=0;
-   videoFile=null;T("VideoPath").Clear();SelectImage(null);L("FileLabel").Text="Перетащите видео";L("FileLabel").ToolTip=null;L("FileHint").Text="MP4, MOV, WEBM и другие";E<CheckBox>("Notify").IsChecked=false;FillOptions();Page("Queue");return;
+   videoFile=null;T("VideoPath").Clear();L("FileLabel").Text="Перетащите видео";L("FileLabel").ToolTip=null;L("FileHint").Text="MP4, MOV, WEBM и другие";E<CheckBox>("Notify").IsChecked=false;FillOptions();Page("Queue");return;
   }
   C("ChannelPick").SelectedItem=data.Channels.First(x=>x.Id==j.Owner);T("Title").Text=j.Title;T("Desc").Text=j.Desc;T("Tags").Text=String.Join(", ",j.Tags);
   C("Category").SelectedItem=C("Category").Items.OfType<Choice>().FirstOrDefault(x=>x.Id==j.Category);
   C("Playlist").SelectedItem=C("Playlist").Items.OfType<Choice>().FirstOrDefault(x=>x.Id==j.Playlist);
   C("Mode").SelectedIndex=0;C("Audience").SelectedIndex=j.Audience=="yes"?2:1;C("Artificial").SelectedIndex=j.Artificial=="yes"?2:j.Artificial=="no"?1:0;E<CheckBox>("Notify").IsChecked=j.Notify;
   L("FileLabel").Text=Path.GetFileName(j.File);L("FileHint").Text=String.IsNullOrEmpty(j.Video)?"Продолжение загрузки":"Уже на YouTube";
-  if(File.Exists(j.Image))Try(()=>SelectImage(j.Image));
+  if(File.Exists(j.Image))Try(()=>{SelectImage(j.Image);E<Image>("Frame").Source=E<Image>("Thumb").Source;});
+  Show("DropPrompt",false);L("StudioStatus").Text=j.Title;
   T("VideoPath").Text=j.File;T("Lang").Text=j.Lang??"ru";T("Targets").Text=j.Targets??"";E<Slider>("Lead").Value=j.Lead>0?j.Lead:15;
   C("Zone").SelectedValue=j.Zone;
   var proposed=TimeZoneInfo.ConvertTimeFromUtc(j.Time(),TimeZoneInfo.FindSystemTimeZoneById(j.Zone));
@@ -265,7 +278,7 @@ public partial class MainUI {
    Text(box,NameOf(j)+"    ·    "+j.Plan(),14,"#D4D7E1",true);
    Text(box,j.CatLabel+"   /   "+j.ListLabel+"   /   "+(j.Size/1048576d).ToString("0.#")+" МБ",13);
    if(!j.Committed){
-    var bar=new ProgressBar{Minimum=0,Maximum=100,Value=j.DonePercent(),Height=5,Foreground=Ink("#DB3448"),Background=Ink("#343642"),BorderThickness=new Thickness(0),Margin=new Thickness(0,7,0,8)};box.Children.Add(bar);
+    var bar=new ProgressBar{Minimum=0,Maximum=100,Value=j.DonePercent(),Height=5,Foreground=Ink("#B5AAFF"),Background=Ink("#343642"),BorderThickness=new Thickness(0),Margin=new Thickness(0,7,0,8)};box.Children.Add(bar);
     Text(box,"Передано "+j.DonePercent()+" %    ·    "+Path.GetFileName(j.File),13);
    }
    if(!String.IsNullOrEmpty(j.PriorWhen))Text(box,"До подтверждения переноса действует прежнее время. Сверьте его в Studio.",13,"#FFD046");
