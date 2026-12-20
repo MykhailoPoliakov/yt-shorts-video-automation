@@ -1,0 +1,4 @@
+Create ranked vertical videos from clips supplied in content/.
+Keep the clips' original audio and show a colorful title and a ranking on the left.
+Make the title, theme, clip count, duration and resolution configurable.
+Provide a yt-maker command and clear setup and usage instructions.

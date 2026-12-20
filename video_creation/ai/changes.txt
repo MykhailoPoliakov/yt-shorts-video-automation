@@ -1,0 +1,4 @@
+Added a local-only ranked video assembler based on the provided visual reference.
+Added configurable title, theme, clip count, duration, resolution and frame rate.
+Kept original clip audio and added a content folder and setup instructions.
+Verified rendering with generated clips, including preserved audio and silent input.
