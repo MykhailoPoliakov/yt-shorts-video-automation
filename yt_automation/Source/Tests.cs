@@ -1,0 +1,222 @@
+using System;
+using System.IO;
+using System.Text;
+using System.Threading;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Tasks;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
+using System.Web;
+using J=System.Collections.Generic.Dictionary<string,object>;
+namespace Kadr {
+public partial class MainUI {
+ void Drain(){
+  var until=DateTime.UtcNow.AddSeconds(12);
+  while(busy&&DateTime.UtcNow<until){
+   var frame=new System.Windows.Threading.DispatcherFrame();
+   Win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>frame.Continue=false));
+   System.Windows.Threading.Dispatcher.PushFrame(frame);Thread.Sleep(10);
+  }
+  Tests.Must(!busy,"queue timeout");
+ }
+ public void ExtrasTest(Job sample){
+  Tests.Must(sample.Lead==15&&!Ready(sample)&&sample.Starts()==sample.Time().AddMinutes(-15),"scheduled lead");
+  var due=Copy(sample);due.When=Util.Utc(DateTime.UtcNow.AddMinutes(10));due.State="Ожидает старта";
+  Tests.Must(Ready(due),"inside lead");due.State="На паузе";Tests.Must(!Ready(due),"paused");
+  Tests.Must(TagsOf("один, два\r\nОДИН\nтри").Count==3&&L("Bytes").Text.StartsWith(Encoding.UTF8.GetByteCount(sample.Desc)+" /"),"counters");
+  B("Defaults").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+  Tests.Must(vault.Load().Channels.First().Lead==15,"saved channel settings");
+  var path="testing/big.png";File.Copy(sample.Image,path,true);using(var f=File.OpenWrite(path))f.SetLength(2300000);
+  string mime="image/png";var bytes=Extras.ImageBytes(path,ref mime);
+  Tests.Must(bytes.Length<=2000000&&bytes[0]==255&&bytes[1]==216&&mime=="image/jpeg","compress");
+  due.Targets="en,de";Tests.Must(Extras.Localize(new Mock(),CancellationToken.None,due,"TEST_KEY").Count==2,"localization");
+  Console.WriteLine("PASS lead, pause, counters, defaults, thumbnail compression and translations");
+ }
+ public void PumpTest(Job sample){
+  data.Jobs.Clear();
+  var a=Copy(sample);a.Key="queue1";var b=Copy(sample);b.Key="queue2";b.When=Util.Utc(b.Time().AddHours(1));b.Image=null;b.Mode=1;
+  data.Jobs.Add(a);data.Jobs.Add(b);
+  var m=new Mock{Cut=false,Processing=true};wire=m;
+  Page("Queue");Pump();Drain();
+  Tests.Must(!data.Jobs[0].Committed&&data.Jobs[0].State=="Обработка видео"&&data.Jobs[1].Committed&&m.Created==2,"waiting does not block next job");
+  m.Processing=false;data.Jobs[0].RetryUtc=0;Pump();Drain();
+  Tests.Must(data.Jobs[0].Committed&&m.Created==2&&vault.Load().Jobs[0].Committed&&m.SetTime==1,"queue resumption");
+  Edit(data.Jobs[0]);Tests.Must(revise=="queue1"&&C("Zone").SelectedValue.ToString()==sample.Zone,"editing");Edit(null);
+  var x=data.Jobs[0];x.PriorWhen=x.When;x.When=Util.Utc(x.Time().AddHours(2));x.FinalSent=false;x.Committed=false;x.State="В очереди";Pump();Drain();
+  Tests.Must(data.Jobs[0].Committed&&m.Created==2&&m.SetTime==2&&m.at==x.When,"reschedule without upload");
+  x=data.Jobs[0];x.PriorWhen=x.When;x.When=Util.Utc(x.Time().AddHours(2));x.FinalSent=false;x.Committed=false;x.State="В очереди";m.at=Util.Utc(DateTime.UtcNow.AddDays(40));Pump();Drain();
+  Tests.Must(!data.Jobs[0].Committed&&m.SetTime==2&&data.Jobs[0].State=="Ошибка","schedule conflict");
+  Console.WriteLine("PASS WPF queue, parallel processing wait, vault and schedule change conflict");
+ }
+ public Job Populate(string v,string thumb){
+  Page("New");SelectFile(v);SelectImage(thumb);
+  T("Title").Text="Одна ночь в пустом доме";T("Desc").Text="Съёмка погони и проверка игры в Roblox.\nГлава 1 — Ночной маршрут.";
+  T("Tags").Text="игры, Roblox, игры, короткое видео";
+  C("Playlist").SelectedIndex=1;C("Audience").SelectedIndex=1;C("Artificial").SelectedIndex=1;
+  C("Category").SelectedIndex=1;C("Zone").SelectedValue="Romance Standard Time";
+  return Form();
+ }
+ public void Capture(string name,int w=1210,int h=875){
+  var size=new Size(w,h);
+  Root.Measure(size);Root.Arrange(new Rect(size));Root.UpdateLayout();
+  var target=new RenderTargetBitmap(w,h,96,96,PixelFormats.Pbgra32);
+  target.Render(Root);
+  var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(target));
+  using(var f=File.Create("testing/"+name+".png"))encoder.Save(f);
+ }
+}
+class Mock:IWire {
+ public int Created,PostList,SetTime,Thumb,Probe,Refresh,Put,Lists;
+ public List<string> Calls=new List<string>();
+ public bool Processing=false;
+ public bool Cut=true,Wrong,Lost,InList,Refuse,NoAuth,RejectThumb,NoPublish;
+ public string at="",privacy="private";
+ public Resp Send(string method,string url,string token,string type,byte[] b,int n,J head,CancellationToken cancel){
+  cancel.ThrowIfCancellationRequested();
+  if(url.StartsWith("https://translation.googleapis.com/")){
+   Tests.Must(token==null&&(string)head["X-Goog-Api-Key"]=="TEST_KEY","translation isolation");
+   return new Resp(200,Util.Json(new{data=new{translations=new[]{new{translatedText="Test"},new{translatedText="Text"}}}}));
+  }
+  if(url==Auth.TokenUrl){
+   Refresh++;Tests.Must(Encoding.UTF8.GetString(b).Contains("refresh_token=TEST_REFRESH"),"refresh request");
+   return new Resp(200,"{\"access_token\":\"TEST_ACCESS\",\"expires_in\":3600}");
+  }
+  Tests.Must(Api.Trusted(url)&&token=="TEST_ACCESS","bearer for approved host");
+  Calls.Add(method+" "+new Uri(url).AbsolutePath);
+  if(NoAuth){NoAuth=false;return new Resp(401);}
+  if(url.Contains("channels?"))return new Resp(200,Util.Json(new{items=new[]{new{id=Wrong?"UC_wrong":"UC01",snippet=new{title="Видеодневник",country="FR"}}}}));
+  if(url.Contains("videoCategories?"))return new Resp(200,Util.Json(new{items=new[]{new{id="22",snippet=new{title="Люди и блоги",assignable=true}},new{id="20",snippet=new{title="Игры",assignable=true}},new{id="7",snippet=new{title="Выключена",assignable=false}}}}));
+  if(url.Contains("playlists?")){Lists++;return new Resp(200,Util.Json(new{items=new[]{new{id="PL"+Lists,snippet=new{title=Lists==1?"Ночные прохождения":"Тесты"}}},nextPageToken=Lists==1?"next":""}));}
+  if(url.Contains("videos?uploadType=resumable")){
+   Created++;var j=Util.Parse(Encoding.UTF8.GetString(b));
+   Tests.Must(Util.Str(Util.Obj(j,"status"),"privacyStatus")=="private"&&Util.Str(Util.Obj(j,"status"),"publishAt")==""&&Util.Str(Util.Obj(j,"status"),"selfDeclaredMadeForKids")=="False","private until ready");
+   Tests.Must(Util.Str(Util.Obj(j,"snippet"),"categoryId")=="22"&&Util.Str(Util.Obj(j,"snippet"),"title").StartsWith("Одна ночь"),"metadata");
+   return new Resp(200){Location=Api.Upload+"session"};
+  }
+  if(url.EndsWith("/session")){
+   Put++;
+   string range=Util.Str(head,"Content-Range");
+   if(n==0){Probe++;Tests.Must(range.StartsWith("bytes */"),"resume probe");return new Resp(308){Range="bytes=0-4194303"};}
+   if(Cut){Cut=false;return new Resp(503);}
+   if(Probe>0)Tests.Must(range.StartsWith("bytes 4194304-")&&n==4194304+100,"resume offset");
+   else if(n==Publisher.Block)return new Resp(308){Range="bytes=0-8388607"};
+   return new Resp(201,"{\"id\":\"ABCabc1234q\"}");
+  }
+  if(url.Contains("videos?")&&method=="GET"){
+   var st=new J{{"privacyStatus",privacy},{"uploadStatus",Processing?"uploaded":"processed"}};if(at!="")st["publishAt"]=at;
+   return new Resp(200,Util.Json(new{items=new[]{new{snippet=new{channelId="UC01"},status=st,processingDetails=new{processingStatus=Processing?"processing":"succeeded"}}}}));
+  }
+  if(url.Contains("thumbnails/set?")){Thumb++;Tests.Must(n>20&&type=="image/png","image");return new Resp(RejectThumb?403:200,"{}");}
+  if(url.Contains("playlistItems?")){
+   if(method=="GET")return new Resp(200,InList?"{\"items\":[{\"id\":\"item1\"}]}":"{\"items\":[]}");
+   PostList++;InList=true;
+   if(Lost){Lost=false;return new Resp(0);}
+   return new Resp(200);
+  }
+  if(url.Contains("videos?")&&method=="PUT"){
+   SetTime++;var st=Util.Obj(Util.Parse(Encoding.UTF8.GetString(b)),"status");
+   if(!Refuse){at=Util.Str(st,"publishAt");privacy=Util.Str(st,"privacyStatus");}
+   if(NoPublish){NoPublish=false;return new Resp(0);}
+   return new Resp(200,"{}");
+  }
+  throw new Exception("Unhandled "+method+" "+url);
+ }
+}
+class Tests {
+ public static void Must(bool ok,string name){if(!ok)throw new Exception("FAIL "+name);}
+ static void Reject(Action a,string label){bool rejected=false;try{a();}catch(Exception e){if(e.Message.StartsWith("FAIL")||e.Message.StartsWith("Unhandled"))throw;rejected=true;Console.WriteLine("REJECT "+label+" / "+e.Message);}Must(rejected,label);}
+ static Job Duplicate(Job j){return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Job>(Util.Json(j));}
+ static void Send(Channel c,Job j,IWire m){new Publisher(c,j,m,CancellationToken.None,(x,p)=>{}).Run();}
+ static void Loop(){
+  var srv=new TcpListener(IPAddress.Loopback,0);srv.Start();
+  try{
+   var port=((IPEndPoint)srv.LocalEndpoint).Port;
+   var recv=Task.Run(()=>Auth.ReadCallback(srv,"state_key",CancellationToken.None));
+   using(var bad=new TcpClient("127.0.0.1",port)){
+    var a=Encoding.ASCII.GetBytes("GET /?code=wrong&state=bad HTTP/1.1\r\nHost: localhost\r\n\r\n");
+    bad.GetStream().Write(a,0,a.Length);
+   }
+   using(var client=new WebClient()){client.Proxy=null;var reply=client.DownloadString("http://127.0.0.1:"+port+"/?code=ok%2Btest&state=state_key");Must(reply.Contains("UTF")==false||reply.Length>30,"callback HTML");}
+   Must(recv.Result=="ok+test","oauth state and callback");
+   var network=Task.Run(()=>{
+    using(var con=srv.AcceptTcpClient())using(var stream=con.GetStream()){
+     var sb=new StringBuilder();int b;
+     while((b=stream.ReadByte())!=-1&&sb.Length<10000){sb.Append((char)b);if(sb.ToString().EndsWith("\r\n\r\n"))break;}
+     var headers=sb.ToString().ToLowerInvariant();
+     for(int n=0;n<3;n++)Must(stream.ReadByte()==n,"binary chunk");
+     var bytes=Encoding.ASCII.GetBytes("HTTP/1.1 308 Resume Incomplete\r\nContent-Length: 0\r\nConnection: close\r\nRange: bytes=0-2\r\n\r\n");
+     stream.Write(bytes,0,bytes.Length);return headers;
+    }
+   });
+   var resp=new Wire().Send("PUT","http://127.0.0.1:"+port+"/upload","test","video/mp4",new byte[]{0,1,2},3,new J{{"Content-Range","bytes 0-2/9"}},CancellationToken.None);
+   Must(resp.Code==308&&resp.Range=="bytes=0-2"&&network.Result.Contains("content-range: bytes 0-2/9")&&network.Result.Contains("authorization: bearer test"),"PUT on local HTTP");
+  }finally{srv.Stop();}
+  Console.WriteLine("PASS loopback callback, state, local HTTP PUT and 308");
+ }
+ public static void Run(){
+  Console.OutputEncoding=Encoding.UTF8;
+  Directory.CreateDirectory("testing");
+  string video=Path.GetFullPath("testing/night.mp4"),img=Path.GetFullPath("testing/cover.png");
+  using(var f=File.Create(video))f.SetLength(Publisher.Block+100);
+  using(var bitmap=new System.Drawing.Bitmap(640,360))using(var g=System.Drawing.Graphics.FromImage(bitmap)){
+   g.Clear(System.Drawing.Color.MidnightBlue);g.FillEllipse(System.Drawing.Brushes.Coral,280,80,170,170);bitmap.Save(img,System.Drawing.Imaging.ImageFormat.Png);
+  }
+  var empty=new Data();var vault=new Vault(Path.GetFullPath("testing"));
+  var ui=new MainUI(vault,empty);ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
+  var path="testing/client.json";
+  File.WriteAllText(path,"{\"web\":{\"client_id\":\"bad\"}}");Reject(()=>Auth.Read("a",path),"web");
+  File.WriteAllText(path,"{\"installed\":{\"client_id\":\"mock.apps.googleusercontent.com\",\"client_secret\":\"TEST_SECRET\",\"token_uri\":\"http://example.invalid/\"}}");
+  var c=Auth.Read("Основной",path);c.Refresh="TEST_REFRESH";
+  var mock=new Mock();var api=new Api(c,mock,CancellationToken.None,()=>{});
+  api.Identity();api.Options();
+  Must(c.Categories.Count==2&&c.Lists.Count==2&&mock.Lists==2&&mock.Refresh==1,"categories and pages");
+  var url=Auth.AuthUrl(c,"http://127.0.0.1:61002/","state","verifier");
+  Must(url.Contains("code_challenge_method=S256")&&!url.Contains("TEST_SECRET")&&!url.Contains("invalid")&&!Api.Trusted("https://www.googleapis.com.evil.example"),"PKCE");
+  Must(Util.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")=="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM","PKCE vector");
+  empty.Channels.Add(c);ui.FillChannels(c.Id);
+  var sample=ui.Populate(video,img);ui.Capture("form",1240,1210);ui.ExtrasTest(sample);sample.Lead=0;ui.Capture("small",1000,700);
+  Must(sample.Tags.Count==3&&sample.Category=="22"&&!String.IsNullOrEmpty(sample.Playlist),"form");
+  var tz=TimeZoneInfo.FindSystemTimeZoneById("Romance Standard Time");
+  Must(Util.ToUtc(new DateTime(2027,7,10),"18:00",tz).Hour==16&&Util.ToUtc(new DateTime(2027,1,10),"18:00",tz).Hour==17,"Paris DST");
+  Reject(()=>Util.ToUtc(new DateTime(2027,3,28),"02:30",tz),"missing hour");
+  Reject(()=>Util.ToUtc(new DateTime(2027,10,31),"02:30",tz),"ambiguous hour");
+  var j=Duplicate(sample);j.When=Util.Utc(DateTime.UtcNow.AddMinutes(-60));Reject(()=>Send(c,j,mock),"past date");
+  j=Duplicate(sample);j.Stamp=20;Reject(()=>Send(c,j,mock),"modified file");
+  j=Duplicate(sample);mock.Wrong=true;Reject(()=>Send(c,j,mock),"wrong channel");mock.Wrong=false;
+  Must(mock.Created==0,"no upload");
+  j=Duplicate(sample);mock.NoAuth=true;Send(c,j,mock);
+  Must(j.Committed&&mock.Created==1&&mock.Probe==1&&mock.SetTime==1&&mock.PostList==1&&mock.Thumb==1&&mock.at==j.When&&mock.Refresh==2,"schedule and resume");
+  Console.WriteLine("PASS 503 recovery and refresh on 401, UTC schedule verified");
+  empty.Jobs.Add(j);vault.Save(empty);
+  var loaded=vault.Load();
+  Must(loaded.Channels[0].Access==null&&loaded.Channels[0].Refresh=="TEST_REFRESH"&&loaded.Jobs[0].Committed&&!Encoding.UTF8.GetString(File.ReadAllBytes(vault.FileName)).Contains("TEST_REFRESH"),"DPAPI roundtrip");
+  var bad=Duplicate(sample);mock=new Mock{Cut=false,RejectThumb=true};Reject(()=>Send(c,bad,mock),"thumbnail 403");
+  Must(mock.SetTime==0&&bad.Video!=""&&!bad.Committed,"private fallback");
+  mock.RejectThumb=false;mock.Lost=true;Reject(()=>Send(c,bad,mock),"lost playlist reply");
+  mock.NoPublish=true;Reject(()=>Send(c,bad,mock),"lost schedule reply");Send(c,bad,mock);
+  Must(mock.Created==1&&mock.SetTime==1&&mock.PostList==1&&mock.Thumb==2&&bad.Committed,"no duplicates");
+  Console.WriteLine("PASS idempotent retry, encrypted local data and partial failures");
+  foreach(int mode in new[]{1,2,3}){
+   var m=new Mock{Cut=false};j=Duplicate(sample);j.Mode=mode;j.Image=null;j.Playlist="";Send(c,j,m);
+   Must(j.Committed&&m.privacy==new[]{"","private","unlisted","public"}[mode]&&m.Thumb==0&&m.PostList==0,"privacy");
+  }
+  var refusal=new Mock{Cut=false,Refuse=true};var refused=Duplicate(sample);Reject(()=>Send(c,refused,refusal),"missing readback");Must(!refused.Committed,"unverified schedule");
+  var paused=Duplicate(sample);paused.Key="two";paused.Title="Новый дубль";paused.Bytes=4300000;paused.State="На паузе";empty.Jobs.Add(paused);
+  ui.Page("Queue");ui.Capture("queue");ui.Page("History");ui.Capture("history");for(int d=-6;d<=6;d++){
+   var demo=Duplicate(sample);demo.Key="demo"+d;demo.When=Util.Utc(DateTime.Today.AddDays(d).AddHours(18).ToUniversalTime());demo.Committed=d<0;
+   demo.State=d<0?"Завершено":d==2?"Ошибка":"Ожидает старта";empty.Jobs.Add(demo);
+  }
+  ui.Page("Calendar");ui.Capture("calendar");ui.Page("Setup");ui.Capture("setup");
+  ui.Page("Accounts");ui.Capture("connected");
+  SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(ui.Win.Dispatcher));
+  ui.PumpTest(sample);
+  Loop();
+  Console.WriteLine("ALL TESTS PASSED");
+ }
+}
+}
