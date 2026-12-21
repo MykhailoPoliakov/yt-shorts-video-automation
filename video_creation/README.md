@@ -1,5 +1,9 @@
 # yt-maker
 
+For the combined TikTok search and rendering workflow, run
+`py maker.py "Scary Roblox Clips"` from the repository root. See the root
+README for setup.
+
 Make a vertical, ranked video from your own clips. The result uses the original
 clip audio, a colorful title, and a ranking down the left. It does not download
 clips, generate narration, transcribe speech, or upload videos. Use only clips

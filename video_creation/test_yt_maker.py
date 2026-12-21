@@ -7,7 +7,7 @@ import unittest
 import wave
 from array import array
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 import yt_maker
 
@@ -42,6 +42,22 @@ class MakerTests(unittest.TestCase):
         path.write_text(json.dumps(self.config), encoding="utf-8")
         with self.assertRaisesRegex(yt_maker.MakerError, "even"):
             yt_maker.load_config(path)
+
+    def test_overlay_uses_supplied_ai_titles(self):
+        draws = []
+        draw_factory = yt_maker.ImageDraw.Draw
+
+        def capture_draw(image):
+            draw = MagicMock(wraps=draw_factory(image))
+            draws.append(draw)
+            return draw
+
+        with patch.object(yt_maker.ImageDraw, "Draw", side_effect=capture_draw):
+            yt_maker.make_overlay(self.config, [Path("1.mp4"), Path("2.mp4")], 1,
+                                  self.root / "overlay.png", ["Hallway", "Monster"])
+        rendered_text = [call.args[1] for call in draws[0].text.call_args_list]
+        self.assertIn("Hallway", rendered_text)
+        self.assertIn("Monster", rendered_text)
 
     def test_renders_order_audio_dimensions_and_duration(self):
         first = self.root / "content" / "01-First.mp4"

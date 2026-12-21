@@ -1,6 +1,7 @@
 import argparse
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -34,7 +35,7 @@ def load_config(path):
     if not 1 <= config["fps"] <= 60:
         raise MakerError("fps must be between 1 and 60.")
     duration = config.get("average_duration_seconds")
-    if type(duration) not in (int, float) or not 0 < duration <= 3600:
+    if type(duration) not in (int, float) or not 0 < duration <= 3600: # type: ignore
         raise MakerError("average_duration_seconds must be greater than 0 and at most 3600.")
     if config.get("fit") not in ("crop", "contain"):
         raise MakerError("fit must be crop or contain.")
@@ -103,7 +104,7 @@ def wrap_title(draw, text, font, max_width):
     return lines
 
 
-def make_overlay(config, clips, playing, destination):
+def make_overlay(config, clips, playing, destination, clip_names=None):
     width, height = config["width"], config["height"]
     header = round(height * 0.19)
     image = Image.new("RGBA", (width, height))
@@ -148,7 +149,7 @@ def make_overlay(config, clips, playing, destination):
                   stroke_width=stroke, stroke_fill="black")
         clip_index = len(clips) - rank
         if config["show_clip_names"] and clip_index <= playing:
-            name = clip_name(clips[clip_index])
+            name = clip_name(clips[clip_index]) if clip_names is None else clip_names[clip_index]
             name_x = x + draw.textlength(number, font=rank_font) + width * 0.012
             while name and draw.textlength(name, font=name_font) > width - name_x - width * 0.04:
                 name = name[:-1]
@@ -199,11 +200,21 @@ def render_segment(config, clip, overlay, output, workdir):
     run(command, cwd=workdir)
 
 
-def make_video(config):
-    clips = find_clips(ROOT / "content", config["clip_count"])
-    output_dir = ROOT / "output"
-    output_dir.mkdir(exist_ok=True)
-    output = output_dir / f"short-{uuid.uuid4().hex[:12]}.mp4"
+def make_video(config, *, clips=None, clip_names=None, output=None):
+    if clips is None:
+        clips = find_clips(ROOT / "content", config["clip_count"])
+    if len(clips) != config["clip_count"]:
+        raise MakerError(f"Need exactly {config['clip_count']} clips; found {len(clips)}.")
+    if clip_names is not None and (
+        len(clip_names) != len(clips)
+        or not all(isinstance(name, str) and name.strip() for name in clip_names)
+    ):
+        raise MakerError("Each clip must have a nonempty name.")
+    output = Path(output) if output is not None else ROOT / "output" / f"short-{uuid.uuid4().hex[:12]}.mp4"
+    output_dir = output.parent
+    output_dir.mkdir(parents=True, exist_ok=True)
+    if output.exists():
+        raise MakerError(f"Output already exists: {output}")
     with tempfile.TemporaryDirectory(prefix="render-", dir=output_dir) as temporary:
         workdir = Path(temporary)
         segments = []
@@ -211,7 +222,7 @@ def make_video(config):
             print(f"Rendering rank {len(clips) - index}: {clip.name}", flush=True)
             overlay = workdir / f"overlay-{index}.png"
             segment = workdir / f"segment-{index}.mp4"
-            make_overlay(config, clips, index, overlay)
+            make_overlay(config, clips, index, overlay, clip_names)
             render_segment(config, clip, overlay, segment, workdir)
             segments.append(segment)
         listing = workdir / "segments.txt"
@@ -222,7 +233,15 @@ def make_video(config):
             "-f", "concat", "-safe", "1", "-i", str(listing), "-c", "copy",
             "-movflags", "+faststart", str(rendered),
         ], cwd=workdir)
-        rendered.rename(output)
+        created = False
+        try:
+            with rendered.open("rb") as source, output.open("xb") as destination:
+                created = True
+                shutil.copyfileobj(source, destination)
+        except OSError:
+            if created:
+                output.unlink()
+            raise
     return output
 
 

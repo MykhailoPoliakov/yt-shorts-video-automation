@@ -1,0 +1,13 @@
+{
+  "theme": "scary roblox moments",
+  "clip_count": 5,
+  "min_views": 10000,
+  "max_age_days": 365,
+  "max_duration_seconds": 180,
+  "min_clip_seconds": 8,
+  "max_clip_seconds": 10,
+  "search_pages": 3,
+  "max_clips_per_channel": 1,
+  "gemini_model": "gemini-helium",
+  "max_ai_reviews": 20
+}
