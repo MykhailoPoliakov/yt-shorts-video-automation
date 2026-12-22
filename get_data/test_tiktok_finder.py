@@ -11,6 +11,9 @@ import tiktok_finder as finder
 from video_finder import FinderError, load_config
 
 
+ENGLISH = {"speech_language": "english", "text_language": "none", "kid_safe": True}
+
+
 class TikTokFinderTests(unittest.TestCase):
     def setUp(self):
         self.config = load_config(Path(__file__).with_name("config.json"))
@@ -52,13 +55,30 @@ class TikTokFinderTests(unittest.TestCase):
             results = list(finder.search_browser(page, "theme", self.config, "key", TimeoutError))
         self.assertEqual(results, [{"url": "https://www.tiktok.com/@a/video/1", "channel": "a"}])
         self.assertIn("sign in or complete", output.getvalue())
-        self.assertEqual([call.kwargs["timeout"] for call in links.first.wait_for.call_args_list], [15000, 180000])
+        first, retry = links.first.wait_for.call_args_list
+        self.assertEqual(first.kwargs["timeout"], 15000)
+        self.assertTrue(175000 <= retry.kwargs["timeout"] <= 180000)
 
         page = MagicMock()
         page.locator.return_value.first.wait_for.side_effect = TimeoutError()
         with contextlib.redirect_stdout(io.StringIO()), \
                 self.assertRaisesRegex(FinderError, "did not show results after waiting"):
             list(finder.search_browser(page, "theme", self.config, "key", TimeoutError))
+
+    def test_login_redirect_to_home_returns_to_search(self):
+        page = MagicMock()
+        page.url = "https://www.tiktok.com/login"
+        page.wait_for_function.side_effect = lambda *a, **kw: setattr(page, "url", "https://www.tiktok.com/")
+        search_url = "https://www.tiktok.com/search/video?q=game"
+        finder.wait_for_verification(page, MagicMock(), search_url, TimeoutError)
+        self.assertEqual(page.goto.call_args.args[0], search_url)
+
+    def test_non_english_topic_uses_english_search_terms(self):
+        page = MagicMock()
+        page.locator.return_value.evaluate_all.return_value = []
+        with patch.object(finder, "generate_search_queries", return_value=["Roblox jumps"]):
+            list(finder.search_browser(page, "прыжки", self.config, "key", TimeoutError))
+        self.assertEqual(parse_qs(urlsplit(page.goto.call_args.args[0]).query)["q"], ["Roblox jumps"])
 
     def test_scrolls_for_more_candidates_and_deduplicates(self):
         page = MagicMock()
@@ -83,6 +103,40 @@ class TikTokFinderTests(unittest.TestCase):
             next(candidates)
             candidates.close()
         context.close.assert_called_once()
+
+    def test_background_browser_only_switches_on_a_challenge(self):
+        for visible, challenge, launches in [(False, False, [True]), (False, True, [True, False]),
+                                             (True, False, [False])]:
+            with self.subTest(visible=visible, challenge=challenge):
+                contexts = []
+
+                def launch(*args, **kwargs):
+                    if contexts:
+                        contexts[-1].close.assert_called_once()
+                    context = MagicMock()
+                    page = MagicMock()
+                    context.pages = [page]
+                    blocked = challenge and kwargs["headless"]
+                    page.locator.return_value.first.is_visible.return_value = blocked
+                    page.locator.return_value.evaluate_all.return_value = ["/@a/video/1"]
+                    contexts.append(context)
+                    return context
+
+                with patch("playwright.sync_api.sync_playwright") as driver:
+                    browser = driver.return_value.__enter__.return_value.chromium
+                    browser.launch_persistent_context.side_effect = launch
+                    results = list(finder.search_candidates("theme", {**self.config, "visible_browser": visible}, "key"))
+                self.assertEqual(len(results), 1)
+                self.assertEqual([call.kwargs["headless"] for call in browser.launch_persistent_context.call_args_list],
+                                 launches)
+                contexts[-1].close.assert_called_once()
+
+    def test_empty_background_search_does_not_open_a_window(self):
+        page, show = MagicMock(), MagicMock()
+        page.locator.return_value.first.wait_for.side_effect = TimeoutError()
+        with self.assertRaisesRegex(FinderError, "Retry with -b"):
+            list(finder.search_browser(page, "theme", self.config, "key", TimeoutError, show_browser=show))
+        show.assert_not_called()
 
     def test_expands_search_queries_without_exceeding_budget(self):
         config = {**self.config, "tiktok_search_limit": 8}
@@ -121,7 +175,7 @@ class TikTokFinderTests(unittest.TestCase):
             video = Path(temp) / "1.mp4"
             video.write_bytes(b"video")
             with patch.object(finder, "gemini_request", return_value={
-                "accepted": True, "reason": "gameplay", "title": "Dark Hallway",
+                **ENGLISH, "accepted": True, "reason": "gameplay", "title": "Dark Hallway",
             }) as call:
                 result = finder.review_video(video, "roblox", self.config, "test-key")
             self.assertTrue(result["accepted"])
@@ -132,19 +186,33 @@ class TikTokFinderTests(unittest.TestCase):
             self.assertIn("full video", body["input"][0]["text"])
             for title in ("", " ", "x" * 81, "two\nlines", "A dark hallway"):
                 with patch.object(finder, "gemini_request", return_value={
-                    "accepted": True, "reason": "gameplay", "title": title,
+                    **ENGLISH, "accepted": True, "reason": "gameplay", "title": title,
                 }) as request, contextlib.redirect_stdout(io.StringIO()):
                     with self.assertRaisesRegex(FinderError, "one- or two-word title"):
                         finder.review_video(video, "roblox", self.config, "test-key")
                     self.assertEqual(request.call_count, 2)
 
             with patch.object(finder, "gemini_request", side_effect=[
-                {"accepted": True, "reason": "gameplay", "title": "A scary hallway"},
-                {"accepted": True, "reason": "gameplay", "title": "Scary Hallway"},
+                {**ENGLISH, "accepted": True, "reason": "gameplay", "title": "A scary hallway"},
+                {**ENGLISH, "accepted": True, "reason": "gameplay", "title": "Scary Hallway"},
             ]) as request, contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(finder.review_video(video, "roblox", self.config, "test-key")["title"],
                                  "Scary Hallway")
             self.assertEqual(request.call_count, 2)
+
+    def test_rejects_mixed_unknown_and_unsafe_clips_even_when_ai_says_accepted(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "1.mp4"
+            path.write_bytes(b"video")
+            for change in ({"speech_language": "other", "text_language": "english"},
+                           {"speech_language": "mixed"}, {"text_language": "other"},
+                           {"text_language": "unknown"}, {"speech_language": "none"},
+                           {"kid_safe": False}, {"kid_safe": None}, {"speech_language": None}):
+                response = {**ENGLISH, **change, "accepted": True, "reason": "ok", "title": "Nice Jump"}
+                with self.subTest(change=change), patch.object(finder, "gemini_request", return_value=response):
+                    self.assertFalse(finder.review_video(path, "theme", self.config, "key")["accepted"])
+        self.assertTrue(finder.suitable_review({**ENGLISH, "speech_language": "none", "text_language": "english"}))
+        self.assertFalse(finder.suitable_review({}))
 
     def test_missing_gemini_key_fails_before_creating_output(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp:
@@ -176,7 +244,7 @@ class TikTokFinderTests(unittest.TestCase):
 
             with patch("tiktok_finder.subprocess.run", side_effect=compress), \
                     patch.object(finder, "gemini_request", return_value={
-                        "accepted": True, "reason": "gameplay", "title": "Hallway",
+                        **ENGLISH, "accepted": True, "reason": "gameplay", "title": "Hallway",
                     }) as request:
                 finder.review_video(video, "roblox", self.config, "test-key", ffmpeg="ffmpeg-x")
             self.assertEqual(request.call_args.args[0]["input"][1]["data"], "cHJveHk=")
@@ -226,6 +294,37 @@ class TikTokFinderTests(unittest.TestCase):
             self.assertEqual(len(json.loads((output / "info.json").read_text(encoding="utf-8"))["videos"]), 5)
             self.assertEqual(list((root / "output").iterdir()), [output])
 
+    def test_repeated_search_excludes_used_ids_and_identical_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            old = root / "output" / "tiktok-old"
+            old.mkdir(parents=True)
+            (old / "1.mp4").write_bytes(b"legacy")
+            (old / "info.json").write_text(json.dumps({"videos": [{"filename": "1.mp4"}]}))
+            candidates = [{"url": f"https://www.tiktok.com/@a/video/{i}", "channel": "a"}
+                          for i in range(4)]
+            downloads = []
+
+            def download(items, output, *args, **kwargs):
+                index = candidates.index(items[0])
+                downloads.append(index)
+                output.mkdir()
+                (output / "1.mp4").write_bytes([b"legacy", b"first", b"first", b"new"][index])
+
+            with patch.object(finder, "ROOT", root), patch.object(finder, "get_api_key", return_value="key"), \
+                    patch.object(finder, "search_candidates", side_effect=lambda *a: (c for c in candidates)), \
+                    patch.object(finder, "download_tiktok_videos", side_effect=download), \
+                    patch.object(finder, "video_duration", return_value=12), \
+                    patch.object(finder, "review_video", return_value={
+                        "accepted": True, "reason": "gameplay", "title": "Hallway",
+                    }) as review:
+                one = finder.find_and_download("theme", self.config)
+                two = finder.find_and_download("theme", self.config)
+            self.assertEqual((one / "1.mp4").read_bytes(), b"first")
+            self.assertEqual((two / "1.mp4").read_bytes(), b"new")
+            self.assertEqual(downloads, [0, 1, 0, 2, 3])
+            self.assertEqual(review.call_count, 2)
+
     def test_review_limit_stops_before_additional_search(self):
         config = {**self.config, "clip_count": 2, "max_ai_reviews": 1}
         candidate = {"url": "https://www.tiktok.com/@a/video/1", "channel": "a", "views": 20000}
@@ -235,7 +334,7 @@ class TikTokFinderTests(unittest.TestCase):
             page.locator.return_value.evaluate_all.return_value = [candidate["url"]]
             def download(items, output, source, **kwargs):
                 output.mkdir()
-                (output / "1.mp4").write_bytes(b"video")
+                (output / "1.mp4").write_bytes(items[0]["url"].encode())
 
             with patch.object(finder, "ROOT", root), patch.object(finder, "get_api_key", return_value="key"), \
                     patch.object(finder, "search_candidates",
@@ -288,7 +387,7 @@ class TikTokFinderTests(unittest.TestCase):
 
             def download(items, output, source, **kwargs):
                 output.mkdir()
-                (output / "1.mp4").write_bytes(b"video")
+                (output / "1.mp4").write_bytes(items[0]["url"].encode())
 
             with patch.object(finder, "ROOT", root), patch.object(finder, "get_api_key", return_value="key"), \
                     patch.object(finder, "search_candidates", return_value=(item for item in candidates)), \
@@ -312,7 +411,7 @@ class TikTokFinderTests(unittest.TestCase):
 
             def download(items, output, source, **kwargs):
                 output.mkdir()
-                (output / "1.mp4").write_bytes(b"video")
+                (output / "1.mp4").write_bytes(items[0]["url"].encode())
 
             with patch.object(finder, "ROOT", root), patch.object(finder, "get_api_key", return_value="key"), \
                     patch.object(finder, "search_candidates", return_value=(item for item in candidates)), \
@@ -383,7 +482,8 @@ class TikTokFinderTests(unittest.TestCase):
             self.assertEqual({file.name for file in output[0].iterdir()}, {"1.mp4", "info.json"})
             details = json.loads((output[0] / "info.json").read_text(encoding="utf-8"))
             self.assertEqual(details, {"search_title": self.config["theme"], "videos": [
-                {"filename": "1.mp4", "title": "Scary Hallway"},
+                {"filename": "1.mp4", "title": "Scary Hallway", "video_id": "2",
+                 "sha256": finder.fingerprint(output[0] / "1.mp4")},
             ]})
             self.assertEqual(download.call_count, 2)
             self.assertEqual((output[0] / "1.mp4").read_bytes(), candidates[1]["url"].encode())
@@ -432,7 +532,7 @@ class TikTokFinderTests(unittest.TestCase):
                     }) as review, contextlib.redirect_stdout(io.StringIO()), \
                     contextlib.redirect_stderr(io.StringIO()) as errors:
                 output = finder.find_and_download("theme", self.config)
-            self.assertIn("unavailable", errors.getvalue())
+            self.assertEqual(errors.getvalue(), "")
             self.assertEqual(review.call_count, 1)
             self.assertEqual((output / "1.mp4").read_bytes(), candidates[4]["url"].encode())
             self.assertEqual(list((root / "output").iterdir()), [output])
@@ -447,7 +547,7 @@ class TikTokFinderTests(unittest.TestCase):
             root = Path(temp)
             def download(items, output, source, **kwargs):
                 output.mkdir()
-                (output / "1.mp4").write_bytes(b"video")
+                (output / "1.mp4").write_bytes(items[0]["url"].encode())
 
             with patch.object(finder, "ROOT", root), patch.object(finder, "get_api_key", return_value="key"), \
                     patch.object(finder, "search_candidates", return_value=(item for item in candidates)), \
@@ -469,7 +569,7 @@ class TikTokFinderTests(unittest.TestCase):
 
             def download(items, output, source, **kwargs):
                 output.mkdir()
-                (output / "1.mp4").write_bytes(b"video")
+                (output / "1.mp4").write_bytes(items[0]["url"].encode())
 
             def broken_search(*args):
                 yield {**candidate, "channel": "a"}
@@ -555,13 +655,15 @@ class TikTokFinderTests(unittest.TestCase):
             ready.mkdir()
             for number, item in enumerate(candidates, 1):
                 (ready / f"{number}.mp4").write_bytes(item["ai_title"].encode())
+                item["sha256"] = finder.fingerprint(ready / f"{number}.mp4")
             output = finder.create_output(candidates, "scary roblox", ready, root)
             self.assertEqual({path.name for path in root.iterdir()}, {output.name})
             self.assertEqual({path.name for path in output.iterdir()},
                              {"1.mp4", "2.mp4", "3.mp4", "4.mp4", "5.mp4", "info.json"})
             info = json.loads((output / "info.json").read_text(encoding="utf-8"))
             self.assertEqual(info, {"search_title": "scary roblox", "videos": [
-                {"filename": f"{i}.mp4", "title": f"Title {i}"} for i in range(1, 6)
+                {"filename": f"{i}.mp4", "title": f"Title {i}", "video_id": str(i),
+                 "sha256": finder.fingerprint(output / f"{i}.mp4")} for i in range(1, 6)
             ]})
             for item in info["videos"]:
                 self.assertEqual((output / item["filename"]).read_bytes(), item["title"].encode())

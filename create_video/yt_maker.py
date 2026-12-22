@@ -1,5 +1,6 @@
 import argparse
 import json
+import logging
 import re
 import shutil
 import subprocess
@@ -193,7 +194,7 @@ def render_segment(config, clip, overlay, output, workdir):
         "-i", str(clip), "-loop", "1", "-framerate", str(fps), "-i", str(overlay),
     ]
     if not audio:
-        print(f"Warning: {clip.name} has no audio; using silence.", file=sys.stderr)
+        logging.getLogger(__name__).info("Using silence for %s", clip.name)
         command += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
     audio_input = "0:a:0" if audio else "2:a:0"
     filters += f"[{audio_input}]asetpts=PTS-STARTPTS,aresample=48000,apad[a]"
@@ -224,7 +225,7 @@ def make_video(config, *, clips=None, clip_names=None, output=None):
         workdir = Path(temporary)
         segments = []
         for index, clip in enumerate(clips):
-            print(f"Rendering rank {len(clips) - index}: {clip.name}", flush=True)
+            logging.getLogger(__name__).info("Rendering rank %d: %s", len(clips) - index, clip.name)
             overlay = workdir / f"overlay-{index}.png"
             segment = workdir / f"segment-{index}.mp4"
             make_overlay(config, clips, index, overlay, clip_names)

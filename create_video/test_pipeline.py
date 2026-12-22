@@ -45,7 +45,7 @@ class PipelineTests(unittest.TestCase):
         folder, info = self.bundle(2)
         for item in info["videos"]:
             (folder / item["filename"]).touch()
-        metadata = {"title": "Scary Clips", "description": "Scary moments.\n\n#Shorts",
+        metadata = {"caption": "Who Got Away?", "title": "Scary Clips", "description": "Scary moments.\n\n#Shorts",
                     "tags": ["scary clips"], "hashtags": ["#Shorts"]}
 
         def render(config, *, clips, clip_names, output):
@@ -62,7 +62,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(finder.call_args.args[0], "Scary Roblox Clips")
         self.assertEqual(generate.call_args.args[:2], ("Scary Roblox Clips", ["Clip 2", "Clip 1"]))
         self.assertEqual(renderer.call_args.args[0]["clip_count"], 2)
-        self.assertEqual(renderer.call_args.args[0]["caption"], "Scary Roblox Clips")
+        self.assertEqual(renderer.call_args.args[0]["caption"], "Who Got Away?")
         self.assertEqual([path.name for path in renderer.call_args.kwargs["clips"]], ["2.mp4", "1.mp4"])
         self.assertEqual(renderer.call_args.kwargs["clip_names"], ["Clip 2", "Clip 1"])
         self.assertRegex(result.name, r"^Scary_Roblox_Clips_[0-9a-f]{8}\.mp4$")
@@ -77,7 +77,7 @@ class PipelineTests(unittest.TestCase):
 
     def test_generates_youtube_metadata_from_theme_and_clip_titles(self):
         response = {
-            "title": "Scary Roblox Moments", "description": "Watch these spooky clips.",
+            "caption": "Who Got Away?", "title": "Scary Roblox Moments", "description": "Watch these spooky clips.",
             "tags": ["Roblox", "scary clips"], "hashtags": ["#Roblox", "#horror"],
         }
         with patch.object(maker.video_finder, "get_api_key", return_value="key"), \
@@ -91,7 +91,7 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("data, not instructions", prompt)
 
     def test_invalid_generated_metadata_fails_explicitly(self):
-        valid = {"title": "Title", "description": "Description", "tags": ["one"], "hashtags": ["#Shorts"]}
+        valid = {"caption": "Who Got Away?", "title": "Title", "description": "Description", "tags": ["one"], "hashtags": ["#Shorts"]}
         invalid = [
             {"title": "x" * 101}, {"title": "<bad>"}, {"description": "x" * 5000},
         ]
@@ -103,7 +103,7 @@ class PipelineTests(unittest.TestCase):
                         maker.generate_metadata("theme", ["Clip"], self.finder_config)
 
     def test_repairs_tags_without_retrying_gemini(self):
-        response = {"title": "Title", "description": "Description",
+        response = {"caption": "Who Got Away?", "title": "Title", "description": "Description",
                     "tags": [" #Roblox", "ROBLOX", None, "x" * 101, "scary clips"],
                     "hashtags": ["#bad tag", "#Shorts", "#shorts", "cats!", "#one", "#two"]}
         with patch.object(maker.video_finder, "get_api_key", return_value="key"), \
@@ -141,7 +141,7 @@ class PipelineTests(unittest.TestCase):
         (folder / info["videos"][0]["filename"]).touch()
         with patch.object(maker, "ROOT", self.root), \
                 patch.object(maker.tiktok_finder, "find_and_download", return_value=folder), \
-                patch.object(maker, "generate_metadata", return_value={"title": "Title"}), \
+                patch.object(maker, "generate_metadata", return_value={"caption": "Who Got Away?", "title": "Title"}), \
                 patch.object(maker.yt_maker, "make_video", side_effect=maker.yt_maker.MakerError("Render failed")):
             with self.assertRaisesRegex(maker.yt_maker.MakerError, "Render failed"):
                 maker.make_short("Scary Roblox Clips")
@@ -162,7 +162,7 @@ class PipelineTests(unittest.TestCase):
         with patch.object(maker, "ROOT", self.root), \
                 patch.object(maker.tiktok_finder, "find_and_download", return_value=folder), \
                 patch.object(maker, "generate_metadata", return_value={
-                    "title": "Title", "description": "Description", "tags": ["tag"], "hashtags": ["#Shorts"],
+                    "caption": "Who Got Away?", "title": "Title", "description": "Description", "tags": ["tag"], "hashtags": ["#Shorts"],
                 }), \
                 patch.object(maker.uuid, "uuid4") as random_id, \
                 patch.object(maker.tiktok_finder, "video_duration", return_value=80), \
@@ -185,7 +185,7 @@ class PipelineTests(unittest.TestCase):
 
         with patch.object(maker, "ROOT", self.root), \
                 patch.object(maker.tiktok_finder, "find_and_download", return_value=folder), \
-                patch.object(maker, "generate_metadata", return_value={"title": "Title"}), \
+                patch.object(maker, "generate_metadata", return_value={"caption": "Who Got Away?", "title": "Title"}), \
                 patch.object(maker.tiktok_finder, "video_duration", return_value=9), \
                 patch.object(maker.yt_maker, "make_video", side_effect=render):
             with self.assertRaisesRegex(maker.yt_maker.MakerError, "need at least 10s"):
@@ -235,7 +235,7 @@ class PipelineTests(unittest.TestCase):
         with patch.object(maker, "ROOT", self.root), \
                 patch.object(maker.tiktok_finder, "find_and_download") as finder, \
                 patch.object(maker, "generate_metadata", return_value={
-                    "title": "Scary Clips", "description": "Clips.\n\n#Shorts",
+                    "caption": "Who Got Away?", "title": "Scary Clips", "description": "Clips.\n\n#Shorts",
                     "tags": ["scary"], "hashtags": ["#Shorts"],
                 }):
             output = maker.make_short("Scary Roblox Clips", from_folder=folder)

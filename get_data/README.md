@@ -30,7 +30,9 @@ downloads accepted videos; it does not contact creators or check rights.
    py .\tiktok_finder.py "scary roblox moments"
    ```
 
-   Search opens a dedicated browser with a private local profile. If TikTok
+   Search starts in the background with a dedicated local profile. Use
+   `-b` for a visible window from the start or `-v` for detailed logs.
+   The browser becomes visible if a login or verification prompt is detected. If TikTok
    requests sign-in or verification, complete it yourself in that browser;
    the finder waits up to three minutes for initial results. The ignored
    `.tiktok-browser-profile` may contain your login session: do not share it.
@@ -44,8 +46,11 @@ asks Gemini for additional relevant search phrases, without re-reviewing
 duplicates. yt-dlp checks each candidate's view count and approximate duration
 before downloading. Videos outside the configured 8–20-second range are
 skipped after their precise durations are checked with ffprobe. Gemini
-reviews the complete downloaded video and audio, and creates a one- or
-two-word title for each accepted video. Rejected downloads are discarded.
+reviews the complete downloaded video and audio. It classifies speech (including
+lyrics) and meaningful screen text separately. At least one must be English;
+the other must be English or absent. Mixed, non-English, uncertain and unsafe
+clips are rejected. Each accepted video gets a playful one- or two-word English
+label. Rejected downloads are discarded.
 Accepted full source videos are saved
 into a new folder under `output`, containing
 `1.mp4` through `5.mp4` by default and an `info.json`:
@@ -54,7 +59,7 @@ into a new folder under `output`, containing
 {
   "search_title": "scary roblox moments",
   "videos": [
-    {"filename": "1.mp4", "title": "Dark Hallway"}
+    {"filename": "1.mp4", "title": "Quick Escape", "video_id": "123456789", "sha256": "..."}
   ]
 }
 ```
@@ -66,7 +71,10 @@ needed. It checks the rendered video's duration before publishing the bundle.
 The finder
 prefers H.264 and produces compatible H.264/AAC MP4 files, converting when
 needed. It does not save links or screenshots, and it does not trim videos.
-Individual unavailable downloads are reported and skipped. If too few clips
+The finder reads previous bundles to skip used video IDs before downloading
+and byte-identical copies before Gemini review. For legacy bundles it computes
+hashes from the saved MP4s. Keep these bundles to preserve the exclusion history.
+Individual unavailable downloads are skipped (use `-v` for details). If too few clips
 pass or review fails, no completed output folder is created. Existing outputs
 are not overwritten or removed. TikTok can restrict downloads. The search
 theme is searched on TikTok, and the downloaded video and theme are sent to

@@ -8,10 +8,38 @@ After [setup](../README.md#quick-start), run from this folder:
 py .\maker.py "Scary Roblox Clips"
 ```
 
-Or, from the repository root, run `py .\create_video\maker.py "Scary Roblox Clips"`.
+From the repository root, use the project's Python:
+
+```powershell
+.\create_video\.venv\Scripts\python.exe .\create_video\maker.py --auto -c 8 -q
+.\create_video\.venv\Scripts\python.exe .\create_video\maker.py --auto "Minecraft" -c 3
+.\create_video\.venv\Scripts\python.exe .\create_video\maker.py "Roblox obby saves" -c 2 -b
+```
+
+- `--auto` asks Gemini for distinct topics (Roblox gameplay by default; supply a niche to change it).
+- `-c N` requests N finished videos, one by default. Without `--auto`, repeat the same
+  topic with different footage. The number of clips *per video* is still `clip_count`.
+- `-q` shows the plan before opening TikTok. Type `y` to start, `n` to cancel,
+  or `2 New topic` to edit line 2. In auto mode use `r` for a new list or `r 2` to replace line 2.
+- `-b` opens a visible browser. Otherwise search starts in the background and
+  opens a window when a login or verification challenge is detected.
+- `-v` shows detailed search, download and rendering logs.
+
+Each video uses its own search and Gemini budget. If a topic runs out of
+eligible clips, the batch continues. Auto mode tries one round of replacement
+topics for shortfalls (also subject to `-q`). API calls may incur charges.
+Completed videos remain on disk if a later job fails. Check the final count;
+incomplete batches exit with a nonzero status.
+
+New downloads are screened for child suitability and English speech or text.
+Keep the finder output folders to avoid reusing TikTok IDs and identical video
+files across runs. Re-encoded reposts can still slip through. The maker uses
+completed metadata files to avoid repeating titles, headings and auto topics.
+
 To reuse downloaded clips, run this from the repository root with the original
 theme and the folder containing info.json (replace the example ID). This skips
-TikTok search and clip review, but still generates fresh metadata with Gemini.
+TikTok search, deduplication and clip review, but still generates fresh metadata
+with Gemini. Check older folders manually for language and suitability.
 
 ```powershell
 py .\create_video\maker.py "Scary Roblox Clips" --from-folder .\get_data\output\tiktok-EXAMPLE
@@ -28,9 +56,9 @@ Scary_Roblox_Clips_<random>\
 
 `metadata.txt` contains a copyable Gemini-generated YouTube title, description,
 keyword tags, and hashtags. The hashtags are already included in the description.
-`metadata.json` contains the same information in structured form and names the
-video file. Gemini receives the
-theme and clip labels to generate this metadata; it may incur an additional API
+`metadata.json` also includes the search theme, on-screen heading and video filename.
+Gemini receives the theme, clip labels and recent titles, headings and themes
+to generate this metadata; it may incur an additional API
 charge. Review the metadata and video, obtain reuse permission, and select the
 audience and visibility yourself before publishing. The separate uploader does
 not automatically import the metadata.
@@ -38,7 +66,7 @@ not automatically import the metadata.
 The finder stores its source clips separately in `get_data\output`. It selects
 8–20-second videos and generates one- or two-word titles. It searches until
 five accepted clips reach at least 60 seconds, replacing shorter choices if
-needed. The renderer uses each complete clip. Search opens a dedicated TikTok
+needed. The renderer uses each complete clip. Search uses a dedicated TikTok
 browser; sign in or complete verification yourself if requested. TikTok may
 still block individual downloads. If search results or review limits are
 exhausted, the command reports the shortfall instead of producing an
@@ -98,7 +126,7 @@ Edit `config.json`:
 - `theme.title_colors` and `theme.rank_colors`: lists of hex RGB colors.
 
 The combined command takes `clip_count` from `get_data\config.json` and uses
-the requested search theme for the caption. Other video settings come from this
+a short English heading based on the chosen clips for the caption. Other video settings come from this
 folder's `config.json`. When present, bundled `tools\ffmpeg.exe` and
 `tools\ffprobe.exe` are used for their default command names; set an explicit
 path to choose another executable.

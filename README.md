@@ -20,10 +20,14 @@ py -m venv .\create_video\.venv
 py -m pip install -e .\create_video -r .\get_data\requirements.txt
 py -m playwright install chromium
 py .\create_video\maker.py "Scary Roblox Clips"
+# Or plan 8 videos and confirm/edit the topics before searching:
+py .\create_video\maker.py --auto -c 8 -q
 ```
 
 Add `GEMINI_API_KEY=your-key` to `get_data\.env` before running. The finder
-opens a dedicated TikTok browser. If TikTok asks, sign in or complete its
+starts a dedicated TikTok browser in the background. Use `-b` for a visible
+window and `-v` for detailed logs. See [batch options](create_video/README.md#find-clips-and-render).
+If TikTok asks, sign in or complete its
 verification yourself. TikTok may still restrict individual downloads.
 Each run creates a uniquely named folder in `create_video\output`
 containing the finished MP4, `metadata.txt` for copying, and structured
@@ -37,7 +41,8 @@ as the Python interpreter if the old interpreter is still selected.
 
 The uploader is separate: the maker does **not** upload automatically. The
 finder selects 8–20-second videos until five clips reach at least 60 seconds;
-Gemini reviews their video and audio and generates one- or two-word titles.
+Gemini checks English speech and screen text, screens for child suitability,
+and generates short labels, an on-screen heading and a distinct YouTube title.
 The renderer uses each complete video and
 keeps the entire picture visible. Review the result and obtain permission
 before publishing. Copy the metadata into your uploader, and select the
