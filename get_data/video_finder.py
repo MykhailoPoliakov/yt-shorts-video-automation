@@ -77,6 +77,16 @@ def load_config(path):
             raise FinderError(f"{key} must be an integer between {lower} and {upper}.")
     if not config["min_clip_seconds"] <= config["max_clip_seconds"] <= config["max_duration_seconds"]:
         raise FinderError("Require min_clip_seconds <= max_clip_seconds <= max_duration_seconds.")
+    for key, upper in (("min_video_seconds", 180), ("tiktok_search_limit", 100),
+                       ("tiktok_max_clip_seconds", 180)):
+        if key in config and (type(config[key]) is not int or not 1 <= config[key] <= upper):
+            raise FinderError(f"{key} must be an integer between 1 and {upper}.")
+    if "tiktok_max_clip_seconds" in config and config["tiktok_max_clip_seconds"] < config["min_clip_seconds"]:
+        raise FinderError("tiktok_max_clip_seconds must be at least min_clip_seconds.")
+    if "max_tiktok_scrolls" in config and (
+        type(config["max_tiktok_scrolls"]) is not int or not 0 <= config["max_tiktok_scrolls"] <= 200
+    ):
+        raise FinderError("max_tiktok_scrolls must be an integer between 0 and 200.")
     if not isinstance(config.get("gemini_model"), str) or not re.fullmatch(r"[a-zA-Z0-9._-]+", config["gemini_model"]):
         raise FinderError("gemini_model must be a model ID.")
     return config

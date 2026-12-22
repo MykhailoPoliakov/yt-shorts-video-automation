@@ -1,11 +1,10 @@
 {
   "caption": "Ranking Funniest Roblox Jumpscares",
   "clip_count": 5,
-  "average_duration_seconds": 40,
   "width": 1080,
   "height": 1920,
   "fps": 30,
-  "fit": "crop",
+  "fit": "contain",
   "show_clip_names": true,
   "ffmpeg": "ffmpeg",
   "ffprobe": "ffprobe",

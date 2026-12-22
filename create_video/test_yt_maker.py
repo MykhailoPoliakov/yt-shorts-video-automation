@@ -26,7 +26,7 @@ class MakerTests(unittest.TestCase):
         (self.root / "content").mkdir()
         self.config = yt_maker.load_config(ROOT / "config.json")
         self.config.update({
-            "clip_count": 2, "average_duration_seconds": 3,
+            "clip_count": 2,
             "width": 320, "height": 568, "fps": 15,
             "ffmpeg": FFMPEG, "ffprobe": FFPROBE, "video_codec": CODEC,
         })
@@ -42,6 +42,19 @@ class MakerTests(unittest.TestCase):
         path.write_text(json.dumps(self.config), encoding="utf-8")
         with self.assertRaisesRegex(yt_maker.MakerError, "even"):
             yt_maker.load_config(path)
+
+    def test_prefers_bundled_tools_but_preserves_explicit_paths(self):
+        tools = self.root / "tools"
+        tools.mkdir()
+        (tools / "ffmpeg.exe").touch()
+        self.config["ffmpeg"] = "ffmpeg"
+        self.config["ffprobe"] = "custom-probe"
+        path = self.root / "config.json"
+        path.write_text(json.dumps(self.config), encoding="utf-8")
+        with patch.object(yt_maker, "ROOT", self.root):
+            config = yt_maker.load_config(path)
+        self.assertEqual(config["ffmpeg"], str(tools / "ffmpeg.exe"))
+        self.assertEqual(config["ffprobe"], "custom-probe")
 
     def test_overlay_uses_supplied_ai_titles(self):
         draws = []
@@ -64,7 +77,7 @@ class MakerTests(unittest.TestCase):
         second = self.root / "content" / "02-Second.mp4"
         subprocess.run([
             FFMPEG, "-hide_banner", "-loglevel", "error", "-f", "lavfi",
-            "-i", "color=c=red:s=320x240:r=15:d=2",
+            "-i", "color=c=red:s=320x240:r=15:d=2,drawbox=x=80:y=0:w=160:h=240:color=blue:t=fill",
             "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
             "-c:v", CODEC, "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(first),
         ], check=True, capture_output=True)
@@ -83,10 +96,9 @@ class MakerTests(unittest.TestCase):
         video = next(stream for stream in info["streams"] if stream["codec_type"] == "video")
         self.assertEqual((video["width"], video["height"]), (320, 568))
         self.assertTrue(any(stream["codec_type"] == "audio" for stream in info["streams"]))
-        self.assertGreater(float(info["format"]["duration"]), 2.5)
-        self.assertLess(float(info["format"]["duration"]), 3.2)
+        self.assertAlmostEqual(float(info["format"]["duration"]), 3.2, delta=0.25)
 
-        for timestamp, expected_color in ((0.5, "red"), (2.0, "blue")):
+        for timestamp, expected_color in ((1.7, "red"), (2.5, "blue")):
             frame = self.root / f"{expected_color}.png"
             subprocess.run([
                 FFMPEG, "-hide_banner", "-loglevel", "error", "-ss", str(timestamp),
@@ -95,9 +107,15 @@ class MakerTests(unittest.TestCase):
             with yt_maker.Image.open(frame) as image:
                 red, _, blue = image.convert("RGB").getpixel((250, 300))
                 self.assertGreater(red, blue) if expected_color == "red" else self.assertGreater(blue, red)
+                if expected_color == "red":
+                    for x in (4, 315):
+                        red, _, blue = image.convert("RGB").getpixel((x, 440))
+                        self.assertGreater(red, blue)
+                    red, _, blue = image.convert("RGB").getpixel((160, 440))
+                    self.assertGreater(blue, red)
 
         samples = []
-        for timestamp in (0.3, 2.0):
+        for timestamp in (0.3, 2.5):
             audio = self.root / f"audio-{timestamp}.wav"
             subprocess.run([
                 FFMPEG, "-hide_banner", "-loglevel", "error", "-ss", str(timestamp),

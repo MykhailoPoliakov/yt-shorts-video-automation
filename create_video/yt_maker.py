@@ -8,7 +8,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-from PIL import Image, ImageColor, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont #type: ignore
 
 
 ROOT = Path(__file__).resolve().parent
@@ -34,9 +34,6 @@ def load_config(path):
         raise MakerError("width and height must be even and at least 128 x 240.")
     if not 1 <= config["fps"] <= 60:
         raise MakerError("fps must be between 1 and 60.")
-    duration = config.get("average_duration_seconds")
-    if type(duration) not in (int, float) or not 0 < duration <= 3600: # type: ignore
-        raise MakerError("average_duration_seconds must be greater than 0 and at most 3600.")
     if config.get("fit") not in ("crop", "contain"):
         raise MakerError("fit must be crop or contain.")
     if type(config.get("show_clip_names")) is not bool:
@@ -44,6 +41,10 @@ def load_config(path):
     for key in ("caption", "ffmpeg", "ffprobe", "video_codec"):
         if not isinstance(config.get(key), str) or not config[key].strip():
             raise MakerError(f"{key} must be a nonempty string.")
+    for key in ("ffmpeg", "ffprobe"):
+        bundled = ROOT / "tools" / f"{key}.exe"
+        if config[key] == key and bundled.is_file():
+            config[key] = str(bundled)
     theme = config.get("theme")
     if not isinstance(theme, dict) or not isinstance(theme.get("font"), str) or not theme["font"].strip():
         raise MakerError("theme.font must be a nonempty font name or path.")
@@ -193,7 +194,6 @@ def render_segment(config, clip, overlay, output, workdir):
     filters += f"[{audio_input}]asetpts=PTS-STARTPTS,aresample=48000,apad[a]"
     command += [
         "-filter_complex", filters, "-map", "[v]", "-map", "[a]",
-        "-t", str(config["average_duration_seconds"] / config["clip_count"]),
         "-shortest", "-c:v", config["video_codec"], "-pix_fmt", "yuv420p",
         "-c:a", "aac", "-ar", "48000", "-ac", "2", str(output),
     ]

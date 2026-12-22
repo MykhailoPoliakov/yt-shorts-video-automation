@@ -1,0 +1,10 @@
+Create ranked vertical videos from clips supplied in content/.
+Keep the clips' original audio and show a colorful title and a ranking on the left.
+Make the title, theme, clip count, source duration and resolution configurable.
+Provide a yt-maker command and clear setup and usage instructions.
+Provide one create_video/maker.py command that connects the TikTok finder to the renderer.
+Download public candidates before video and audio review, keeping only accepted clips.
+Use complete 8–20-second clips without cropping the picture and generate one- or two-word clip titles.
+Keep searching until five clips reach the configured minimum video length or the search budget is exhausted.
+Keep each finished video with its YouTube publication metadata in a unique folder.
+Find TikTok videos in a dedicated browser; allow the user to sign in or verify when needed.

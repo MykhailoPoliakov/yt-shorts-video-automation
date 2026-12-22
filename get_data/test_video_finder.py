@@ -32,6 +32,29 @@ class FinderTests(unittest.TestCase):
         self.config = finder.load_config(Path(__file__).with_name("config.json"))
         self.config.update({"clip_count": 2, "search_pages": 2})
 
+    def test_validates_tiktok_scroll_limit_and_allows_older_configs(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp:
+            path = Path(temp) / "config.json"
+            for value in (-1, 201, True, 1.5):
+                path.write_text(json.dumps({**self.config, "max_tiktok_scrolls": value}), encoding="utf-8")
+                with self.assertRaisesRegex(finder.FinderError, "max_tiktok_scrolls"):
+                    finder.load_config(path)
+            config = dict(self.config)
+            config.pop("max_tiktok_scrolls", None)
+            path.write_text(json.dumps(config), encoding="utf-8")
+            self.assertNotIn("max_tiktok_scrolls", finder.load_config(path))
+
+    def test_validates_new_tiktok_search_and_duration_limits(self):
+        with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp:
+            path = Path(temp) / "config.json"
+            for key, value in (("tiktok_search_limit", 0), ("tiktok_search_limit", 101),
+                               ("min_video_seconds", True), ("min_video_seconds", 181),
+                               ("tiktok_max_clip_seconds", 7), ("tiktok_max_clip_seconds", 181)):
+                with self.subTest(key=key, value=value):
+                    path.write_text(json.dumps({**self.config, key: value}), encoding="utf-8")
+                    with self.assertRaisesRegex(finder.FinderError, key):
+                        finder.load_config(path)
+
     def test_paginates_filters_and_ranks_unique_channels(self):
         videos = [
             video(1, views=100000, days=100),
@@ -186,7 +209,7 @@ class FinderTests(unittest.TestCase):
             review.update(start_seconds=start, end_seconds=end)
             with patch.object(finder, "urlopen", return_value=response(review)):
                 self.assertEqual(finder.review_candidate(candidate, "roblox", self.config, "secret"), review)
-        for start, end in [(0, 7), (0, 11), (-1, 8), (18, 26)]:
+        for start, end in [(0, 7), (0, 16), (-1, 8), (18, 26)]:
             review.update(start_seconds=start, end_seconds=end)
             with patch.object(finder, "urlopen", return_value=response(review)):
                 with self.assertRaisesRegex(finder.FinderError, "invalid segment"):

@@ -1,40 +1,44 @@
-# Video maker
+# Shorts automation
 
-From the repository root, run:
+Find clips, render a ranked Short, and publish it with the separate Windows
+uploader.
 
-```powershell
-py maker.py "Scary Roblox Clips"
-```
+| Folder | Purpose |
+| --- | --- |
+| [get_data](get_data/README.md) | Search TikTok, review clips with Gemini, and download them |
+| [create_video](create_video/README.md) | Run the combined maker or render local clips |
+| [yt_uploading](yt_uploading/README.md) | Review and upload videos with the Kadr app |
 
-The finder searches TikTok, reviews two frames per candidate with Gemini,
-downloads the accepted clips, and renders a ranked video. The result is saved
-as `video_creation\output\Scary_Roblox_Clips_<random>.mp4`. The finder also
-keeps its downloaded clips and `info.json` in `video_finding\output`.
+## Quick start
 
-## Setup
-
-Use Python 3.10+ and FFmpeg with `libx264` and AAC, including `ffprobe`. Create
-and activate a virtual environment, then install the dependencies:
+On Windows, install Python 3.10+ and FFmpeg with `libx264`, AAC and `ffprobe`.
+From the repository root:
 
 ```powershell
-py -m venv video_creation\.venv
-.\video_creation\.venv\Scripts\Activate.ps1
-py -m pip install -e .\video_creation -r .\video_finding\requirements.txt
+py -m venv .\create_video\.venv
+.\create_video\.venv\Scripts\Activate.ps1
+py -m pip install -e .\create_video -r .\get_data\requirements.txt
 py -m playwright install chromium
+py .\create_video\maker.py "Scary Roblox Clips"
 ```
 
-Add `GEMINI_API_KEY=your-key` to `video_finding\.env`. On first use, sign in
-to TikTok or complete any challenge in the browser if prompted, then press
-Enter in the terminal. The browser profile is stored locally in
-`video_finding\.tiktok-browser-profile` and ignored by Git; it contains your
-login session and should not be shared. TikTok can ask you to sign in again.
+Add `GEMINI_API_KEY=your-key` to `get_data\.env` before running. The finder
+opens a dedicated TikTok browser. If TikTok asks, sign in or complete its
+verification yourself. TikTok may still restrict individual downloads.
+Each run creates a uniquely named folder in `create_video\output`
+containing the finished MP4, `metadata.txt` for copying, and structured
+`metadata.json` (title, description, tags and hashtags). Clip count is
+configured in `get_data\config.json`; video settings are in
+`create_video\config.json`.
 
-Set the number of clips in `video_finding\config.json` (default: 5; maximum
-for the renderer: 10). Set output duration, resolution, fonts and FFmpeg paths
-in `video_creation\config.json`. The integrated command uses the finder clip
-count and the requested theme as the video caption.
+If upgrading from the previous folder layout, restart terminals to pick up the
+updated FFmpeg PATH. In VS Code, select `create_video\.venv\Scripts\python.exe`
+as the Python interpreter if the old interpreter is still selected.
 
-Gemini sees only two frames per candidate; it can miss reactions or select
-unsuitable clips. Videos are cut from their beginnings, so check the result and
-obtain permission before publishing. See the finder and renderer READMEs for
-more details.
+The uploader is separate: the maker does **not** upload automatically. The
+finder selects 8–20-second videos until five clips reach at least 60 seconds;
+Gemini reviews their video and audio and generates one- or two-word titles.
+The renderer uses each complete video and
+keeps the entire picture visible. Review the result and obtain permission
+before publishing. Copy the metadata into your uploader, and select the
+audience and visibility yourself.

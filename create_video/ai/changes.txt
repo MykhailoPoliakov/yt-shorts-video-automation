@@ -1,0 +1,18 @@
+Added a local-only ranked video assembler based on the provided visual reference.
+Added configurable title, theme, clip count, duration, resolution and frame rate.
+Kept original clip audio and added a content folder and setup instructions.
+Verified rendering with generated clips, including preserved audio and silent input.
+Created a real-footage test from credited SCP: Secret Laboratory material; see the sample source notes.
+Configured the local FFmpeg and ffprobe paths for this machine.
+Added project FFmpeg and existing Krita ffprobe to the user's PATH; config now uses command names.
+Connected the TikTok finder and AI clip titles to the ranked renderer through root maker.py.
+Moved the finder, renderer, and uploader to get_data, create_video, and yt_uploading; moved maker.py into create_video.
+Changed TikTok discovery to download candidates before Gemini video review and retain only accepted clips.
+Added automatic alternative TikTok searches and deduplication when more accepted clips are needed.
+Select 8–15-second TikToks, review full videos with one- or two-word titles, and render full clips with uncropped frames.
+Save each finished video and Gemini-generated YouTube title, description, tags and hashtags in a unique output folder.
+Continue scrolling and broaden TikTok search queries when too few full-length clips qualify.
+Replace TikTok browser search with Brave Search API discovery and check yt-dlp view counts before downloading.
+Replace Brave discovery with Tavily basic searches and limit each run's query variations.
+Keep looking for full clips until the 60-second target is reached, with a 20-second clip limit and 50-search budget.
+Replace Tavily search with a dedicated interactive TikTok browser and scroll for more candidates.

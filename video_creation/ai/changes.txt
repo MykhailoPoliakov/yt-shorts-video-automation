@@ -1,8 +1,0 @@
-Added a local-only ranked video assembler based on the provided visual reference.
-Added configurable title, theme, clip count, duration, resolution and frame rate.
-Kept original clip audio and added a content folder and setup instructions.
-Verified rendering with generated clips, including preserved audio and silent input.
-Created a real-footage test from credited SCP: Secret Laboratory material; see the sample source notes.
-Configured the local FFmpeg and ffprobe paths for this machine.
-Added project FFmpeg and existing Krita ffprobe to the user's PATH; config now uses command names.
-Connected the TikTok finder and AI clip titles to the ranked renderer through root maker.py.

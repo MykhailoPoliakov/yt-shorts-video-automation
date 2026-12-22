@@ -1,12 +1,11 @@
-# Clip finder
+# Get data · clip finder
 
-Find popular, recent candidates for a ranked video. The TikTok finder also
+Find candidates for a ranked video. The TikTok finder also
 downloads accepted videos; it does not contact creators or check rights.
 
-## TikTok: browser and frame review
+## TikTok: download and video review
 
-1. Use Python 3.10 or later. Install the browser automation package and its
-   Chromium browser:
+1. Use Python 3.10 or later. Install the downloader and browser:
 
    ```powershell
    py -m pip install -r requirements.txt
@@ -16,56 +15,78 @@ downloads accepted videos; it does not contact creators or check rights.
    FFmpeg and ffprobe must also be on PATH for video compatibility checks and
    conversion.
 
-2. Create a [Gemini API key](https://aistudio.google.com/api-keys) and add
-   `GEMINI_API_KEY=your-key` to `.env`. TikTok search does not need a YouTube
-   API key.
+2. Create a [Gemini API key](https://aistudio.google.com/api-keys). Add it
+   to `.env`:
+
+   ```text
+   GEMINI_API_KEY=your-gemini-key
+   ```
+
+   Keep this file private. Environment variables with the same names also
+   work and take precedence. TikTok search does not need a YouTube API key.
 3. Run from this folder:
 
    ```powershell
    py .\tiktok_finder.py "scary roblox moments"
    ```
 
-   Sign in yourself in the browser if TikTok requests it, then press Enter in
-   the terminal. The private `.tiktok-browser-profile` folder stores your login
-   locally and is ignored by Git; don't share it. TikTok may require you to
-   sign in again. Do not put TikTok credentials in `.env`.
+   Search opens a dedicated browser with a private local profile. If TikTok
+   requests sign-in or verification, complete it yourself in that browser;
+   the finder waits up to three minutes for initial results. The ignored
+   `.tiktok-browser-profile` may contain your login session: do not share it.
+   TikTok can still block individual downloads.
 
-To find and render in one command, see the repository root README.
+To find and render in one command, see the [quick start](../README.md#quick-start).
 
-The script searches TikTok in the browser, ranks visible results by their
-displayed view counts and takes two screenshots from the beginning of each
-playable source, within `max_clip_seconds` (10 seconds by default). Gemini
-reviews those frames and creates a short title for each accepted video. yt-dlp
-downloads the full source videos into a new folder under `output`, containing
+The script searches TikTok in the browser and scrolls through results. If there
+are not enough accepted clips, it tries broader variations of the theme and
+asks Gemini for additional relevant search phrases, without re-reviewing
+duplicates. yt-dlp checks each candidate's view count and approximate duration
+before downloading. Videos outside the configured 8–20-second range are
+skipped after their precise durations are checked with ffprobe. Gemini
+reviews the complete downloaded video and audio, and creates a one- or
+two-word title for each accepted video. Rejected downloads are discarded.
+Accepted full source videos are saved
+into a new folder under `output`, containing
 `1.mp4` through `5.mp4` by default and an `info.json`:
 
 ```json
 {
   "search_title": "scary roblox moments",
   "videos": [
-    {"filename": "1.mp4", "title": "A dark hallway"}
+    {"filename": "1.mp4", "title": "Dark Hallway"}
   ]
 }
 ```
 
 The configured `clip_count` determines the number of videos. The finder
+continues after selecting five if their combined length is below the
+`min_video_seconds` target; longer accepted clips replace shorter ones as
+needed. It checks the rendered video's duration before publishing the bundle.
+The finder
 prefers H.264 and produces compatible H.264/AAC MP4 files, converting when
 needed. It does not save links or screenshots, and it does not trim videos.
-If review or download fails, no completed output folder is created; retry the
-finder. Existing outputs are not overwritten or removed. TikTok can restrict
-downloads; the browser's sign-in is not shared with yt-dlp.
+Individual unavailable downloads are reported and skipped. If too few clips
+pass or review fails, no completed output folder is created. Existing outputs
+are not overwritten or removed. TikTok can restrict downloads. The search
+theme is searched on TikTok, and the downloaded video and theme are sent to
+Gemini; larger videos are compressed for the review request, while the saved
+source remains unchanged.
 
 The TikTok finder uses `theme`, `clip_count`, `min_views`, `max_duration_seconds`,
-`min_clip_seconds`, `max_clip_seconds`, `search_pages` (scroll batches),
+`min_clip_seconds`, `tiktok_max_clip_seconds`, `min_video_seconds`,
+`tiktok_search_limit`, `max_tiktok_scrolls`,
 `max_clips_per_channel`, `gemini_model` and `max_ai_reviews` from `config.json`.
 TikTok's search results do not reliably expose dates, so `max_age_days` is not
-applied. Displayed view counts are approximate and the search may require login.
-Browser or TikTok changes can interrupt the search. Gemini requests may cost
-money.
+applied. TikTok may not show every video and may block downloads. Gemini
+requests may cost money. The default allows up to 50 search queries, 40
+scrolls per query and 60 candidate reviews; generating additional queries and
+retrying invalid clip titles also use Gemini requests. The finder stops early
+when the count and duration goals are met. It reports an error if search
+results are exhausted or the search or review limits are reached.
 
-**Two frames cannot verify audio, originality, a reaction later in the video,
-or whether an 8–10 second segment contains the highlight.** Manually watch
-each candidate and choose timestamps; get permission before reuse.
+AI can miss reactions or misunderstand the footage and cannot establish
+ownership or permission. Manually watch the videos and get permission before reuse.
 
 ## YouTube: setup
 
@@ -107,11 +128,14 @@ Edit `config.json`:
 - `clip_count`: number of videos (TikTok) or links (YouTube), from 1 to 50.
 - `min_views`: minimum public view count.
 - `max_age_days`: search only videos published within this many days.
-- `max_duration_seconds`: maximum source video duration, up to 180 seconds.
-- `min_clip_seconds`, `max_clip_seconds`: accepted segment duration. Defaults
-  are 8–10 seconds; longer source videos can contain a usable segment.
-- `search_pages`: maximum search pages to examine, 1 to 10. Each page is an
-  additional API request and consumes quota.
+- `max_duration_seconds`: maximum YouTube source video duration, up to 180 seconds.
+- `min_clip_seconds`: minimum TikTok source duration or YouTube segment duration.
+- `max_clip_seconds`: maximum YouTube segment duration, default 15 seconds.
+- `tiktok_max_clip_seconds`: maximum complete TikTok video duration, default 20 seconds.
+- `min_video_seconds`: minimum total duration of the finished video, default 60 seconds.
+- `search_pages`: maximum YouTube search pages, 1 to 10.
+- `tiktok_search_limit`: maximum TikTok browser searches per run, default 50.
+- `max_tiktok_scrolls`: maximum additional scrolls per TikTok search, default 40.
 - `max_clips_per_channel`: cap on clips from the same channel.
 - `gemini_model`: Gemini model for video review.
 - `max_ai_reviews`: maximum candidate videos reviewed per run; each review uses
@@ -120,7 +144,7 @@ Edit `config.json`:
 Search requests use YouTube's relevance order, a `#shorts` query and short-video
 filter. Eligible results are ranked by estimated views per day, with a small
 seven-day age floor, and obvious compilation/ranking titles are removed. Gemini
-then reviews the actual public videos and suggests an 8–10 second segment,
+then reviews the actual public videos and suggests an 8–15 second segment,
 rejecting reactions, compilations and unrelated videos when it detects them.
 Public YouTube video URLs and the search theme are sent to Gemini. Gemini's
 YouTube URL feature is in preview, may have limits or costs, and can fail for

@@ -1,0 +1,8 @@
+Do not search, download, or use online clips without the user's direction.
+Do not generate voiceover or speech subtitles.
+Do not modify files outside create_video/ unless the user explicitly requests it.
+Do not overwrite the user's input clips or previous rendered videos.
+Do not require TikTok login solely to review a downloaded public video.
+Do not bypass TikTok login or CAPTCHA challenges.
+Do not cut source clips short or crop the picture in the default video.
+Do not assume reuse rights, audience designation, or publication visibility.

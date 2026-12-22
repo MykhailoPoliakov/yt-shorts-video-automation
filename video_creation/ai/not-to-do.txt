@@ -1,4 +1,0 @@
-Do not search, download, or use online clips without the user's direction.
-Do not generate voiceover or speech subtitles.
-Do not modify files outside video_creation/ unless the user explicitly requests it.
-Do not overwrite the user's input clips or previous rendered videos.
