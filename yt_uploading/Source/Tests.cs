@@ -15,6 +15,38 @@ using System.Web;
 using J=System.Collections.Generic.Dictionary<string,object>;
 namespace Kadr {
 public partial class MainUI {
+ public void MakerImportTest(){
+  string root=Path.Combine(Path.GetFullPath("testing"),"maker-"+Guid.NewGuid().ToString("N"));
+  string dir=Path.Combine(root,"create_video","output","sample"),path=Path.Combine(dir,"sample.mp4");
+  Directory.CreateDirectory(dir);
+  try{
+   File.WriteAllBytes(path,new byte[]{1,2,3});
+   File.Copy(Path.GetFullPath("testing/cover.png"),Path.Combine(dir,"thumbnail.png"));
+   File.WriteAllText(Path.Combine(dir,"metadata.json"),Util.Json(new {
+    video_file="sample.mp4",thumbnail_file="thumbnail.png",title="Crazy Roblox Escape",description="A surprising escape.",tags=new[]{"Roblox","escape"}
+   }),Encoding.UTF8);
+   Page("New");ImportGenerated(root,path);
+   Tests.Must(UploadFile()==path&&T("Title").Text=="Crazy Roblox Escape"&&
+    T("Desc").Text=="A surprising escape."&&T("Tags").Text=="Roblox, escape"&&
+    thumbFile==Path.Combine(dir,"thumbnail.png")&&posting,"generated bundle import");
+   Tests.Must(T("Title").IsReadOnly&&T("Desc").IsReadOnly&&T("Tags").IsReadOnly&&
+    E<Expander>("ManualEditor").Visibility==Visibility.Collapsed&&
+    B("PickImage").Visibility==Visibility.Collapsed&&E<Image>("Frame").Source!=null&&
+    C("Mode").SelectedIndex==-1&&C("Audience").SelectedIndex==0,"automatic review UI");
+   Capture("generated",980,710);
+   File.SetLastWriteTimeUtc(path,DateTime.UtcNow.AddMinutes(-2));
+   bool blocked=false;try{UploadFile();}catch(Exception){blocked=true;}
+   Tests.Must(blocked,"modified generated file blocked");
+   blocked=false;try{ImportGenerated(root,Path.Combine(root,"outside.mp4"));}catch(Exception){blocked=true;}
+   Tests.Must(blocked,"outside generated path blocked");
+   ResetStudio();T("VideoPath").Clear();T("Title").Clear();T("Desc").Clear();T("Tags").Clear();Stage(false);
+   Console.WriteLine("PASS generated bundle import and stale file protection");
+  }finally{
+   File.Delete(path);File.Delete(Path.Combine(dir,"metadata.json"));File.Delete(Path.Combine(dir,"thumbnail.png"));
+   Directory.Delete(dir);Directory.Delete(Path.Combine(root,"create_video","output"));
+   Directory.Delete(Path.Combine(root,"create_video"));Directory.Delete(root);
+  }
+ }
  void Drain(){
   var until=DateTime.UtcNow.AddSeconds(12);
   while(busy&&DateTime.UtcNow<until){
@@ -57,6 +89,7 @@ public partial class MainUI {
   Page("New");SelectFile(v,false);SelectImage(thumb);
   T("Title").Text="Одна ночь в пустом доме";T("Desc").Text="Съёмка погони и проверка игры в Roblox.\nГлава 1 — Ночной маршрут.";
   T("Tags").Text="игры, Roblox, игры, короткое видео";
+  C("Mode").SelectedIndex=0;
   C("Playlist").SelectedIndex=1;C("Audience").SelectedIndex=1;C("Artificial").SelectedIndex=1;
   C("Category").SelectedIndex=1;C("Zone").SelectedValue="Romance Standard Time";
   // This queue fixture stands in for an already exported Short. StudioTests encodes real files.
@@ -169,7 +202,7 @@ class Tests {
    g.Clear(System.Drawing.Color.MidnightBlue);g.FillEllipse(System.Drawing.Brushes.Coral,280,80,170,170);bitmap.Save(img,System.Drawing.Imaging.ImageFormat.Png);
   }
   var empty=new Data();var vault=new Vault(Path.GetFullPath("testing"));
-  var ui=new MainUI(vault,empty);ui.Capture("start",980,710);ui.Capture("compact",830,560);ui.Page("Accounts");ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
+  var ui=new MainUI(vault,empty);ui.MakerImportTest();ui.Capture("start",980,710);ui.Capture("compact",830,560);ui.Page("Accounts");ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
   var path="testing/client.json";
   File.WriteAllText(path,"{\"web\":{\"client_id\":\"bad\"}}");Reject(()=>Auth.Read("a",path),"web");
   File.WriteAllText(path,"{\"installed\":{\"client_id\":\"mock.apps.googleusercontent.com\",\"client_secret\":\"TEST_SECRET\",\"token_uri\":\"http://example.invalid/\"}}");

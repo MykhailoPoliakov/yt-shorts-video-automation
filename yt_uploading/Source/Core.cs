@@ -43,10 +43,24 @@ public class Job {
  public string State="В очереди",Note="";
  public int DonePercent(){return Size==0?0:(int)(100*Bytes/Size);}
  public DateTime Time(){return DateTime.Parse(When,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal);}
- public string Plan(){return Mode==0?Local+"  ·  "+When.Substring(11,5)+" UTC":new[]{"","Закрытый доступ","Доступ по ссылке","Публично сразу"}[Mode];}
+ public string Plan(){return Mode==0?Local+"  ·  "+When.Substring(11,5)+" UTC":new[]{"","Private","Unlisted","Public"}[Mode];}
 }
 public class Data { public string TranslationKey,StudioKey; public List<Channel> Channels=new List<Channel>();public List<Job> Jobs=new List<Job>(); }
 public static class Util {
+ public static string DisplayState(string state){
+  switch(state){
+   case "В очереди":return "Queued";case "Ожидает старта":return "Waiting";
+   case "На паузе":return "Paused";case "Ошибка":return "Error";
+   case "Перевод текста":return "Translating";case "Загрузка":return "Uploading";
+   case "Восстановление связи":return "Reconnecting";case "Загружено":return "Uploaded";
+   case "Запланировано":return "Scheduled";case "Опубликовано":return "Published";
+   case "Закрытый доступ":return "Private";case "По ссылке":return "Unlisted";
+   case "Проверка канала":return "Checking channel";case "Сверка с YouTube":return "Checking YouTube";
+   case "Обработка видео":return "Processing";case "Установка превью":return "Setting thumbnail";
+   case "Добавление в плейлист":return "Adding to playlist";case "Подтверждение доступа":return "Confirming visibility";
+   default:return state;
+  }
+ }
  public static string Json(object o){return new JavaScriptSerializer(){MaxJsonLength=32000000}.Serialize(o);}
  public static J Parse(string s){return (J)new JavaScriptSerializer(){MaxJsonLength=32000000}.DeserializeObject(s);}
  public static string Str(J j,string key){return j!=null&&j.ContainsKey(key)?Convert.ToString(j[key],CultureInfo.InvariantCulture):"";}
@@ -58,54 +72,54 @@ public static class Util {
  public static string Challenge(string code){using(var sha=SHA256.Create())return B64(sha.ComputeHash(Encoding.ASCII.GetBytes(code)));}
  public static string Utc(DateTime t){return t.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'",CultureInfo.InvariantCulture);}
  public static DateTime ToUtc(DateTime date,string clock,TimeZoneInfo zone){
-  DateTime t;if(!DateTime.TryParseExact(clock.Trim(),"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out t))throw new Exception("Введите время в формате ЧЧ:ММ, например 18:30.");
+  DateTime t;if(!DateTime.TryParseExact(clock.Trim(),"HH:mm",CultureInfo.InvariantCulture,DateTimeStyles.None,out t))throw new Exception("Enter the time as HH:MM, e.g. 18:30.");
   DateTime local=DateTime.SpecifyKind(date.Date+t.TimeOfDay,DateTimeKind.Unspecified);
-  if(zone.IsInvalidTime(local)||zone.IsAmbiguousTime(local))throw new Exception("На это время приходится перевод часов. Выберите другое время.");
+  if(zone.IsInvalidTime(local)||zone.IsAmbiguousTime(local))throw new Exception("This time is invalid or ambiguous due to daylight saving time. Choose another.");
   return TimeZoneInfo.ConvertTimeToUtc(local,zone);
  }
- public static void CheckTime(Job j){if(j.Mode==0 && j.Time()<=DateTime.UtcNow.AddSeconds(45))throw new Exception("До указанного времени осталось меньше 45 секунд или оно уже прошло. Выберите более позднее время.");}
+ public static void CheckTime(Job j){if(j.Mode==0 && j.Time()<=DateTime.UtcNow.AddSeconds(45))throw new Exception("The selected time is past or less than 45 seconds away. Choose a later time.");}
  public static string Mime(string path){
   switch(Path.GetExtension(path).ToLowerInvariant()){
    case ".mp4":case ".m4v":return "video/mp4";case ".mov":return "video/quicktime";case ".avi":return "video/x-msvideo";
    case ".webm":return "video/webm";case ".mkv":return "video/x-matroska";case ".wmv":return "video/x-ms-wmv";case ".mpeg":case ".mpg":return "video/mpeg";case ".3gp":return "video/3gpp";
-   default:throw new Exception("Выберите видео MP4, MOV, WEBM, MKV, AVI, WMV, MPEG, M4V или 3GP.");
+   default:throw new Exception("Select a supported video file.");
   }
  }
  public static string ValidateImage(string p){
-  var fi=new FileInfo(p);if(!fi.Exists||fi.Length==0||fi.Length>50L*1024*1024)throw new Exception("Выберите непустое превью JPG или PNG размером до 50 МБ.");
+  var fi=new FileInfo(p);if(!fi.Exists||fi.Length==0||fi.Length>50L*1024*1024)throw new Exception("Select a nonempty JPG or PNG thumbnail under 50 MB.");
   try{using(var img=Image.FromFile(p)){
    if(img.RawFormat.Guid==System.Drawing.Imaging.ImageFormat.Jpeg.Guid)return "image/jpeg";
    if(img.RawFormat.Guid==System.Drawing.Imaging.ImageFormat.Png.Guid)return "image/png";
-  }}catch{} throw new Exception("Не удалось прочитать превью. Нужен файл JPEG или PNG.");
+  }}catch{} throw new Exception("Could not read the thumbnail. Use JPEG or PNG.");
  }
  public static void Validate(Job j,bool create){
-  if(String.IsNullOrEmpty(j.Owner)) throw new Exception("Сначала подключите канал.");
-  if(String.IsNullOrWhiteSpace(j.Title)||j.Title.Length>100||j.Title.IndexOfAny(new[]{'<','>'})>=0)throw new Exception("Укажите название до 100 символов без знаков < и >.");
-  if(Encoding.UTF8.GetByteCount(j.Desc??"")>5000||(j.Desc??"").IndexOfAny(new[]{'<','>'})>=0)throw new Exception("Описание ограничено 5000 байтами UTF-8. Уберите знаки < и >.");
-  if(j.Tags.Sum(x=>x.Length+(x.Contains(" ")?2:0))+Math.Max(0,j.Tags.Count-1)>500)throw new Exception("Сократите теги до 500 символов с учётом разделителей и кавычек.");
-  if(String.IsNullOrWhiteSpace(j.Category))throw new Exception("Выберите категорию.");
-  if(j.Audience!="yes"&&j.Audience!="no")throw new Exception("Укажите, предназначен ли ролик для детей.");
-  if(j.Mode<0||j.Mode>3)throw new Exception("Выберите доступ.");
+  if(String.IsNullOrEmpty(j.Owner)) throw new Exception("Connect a channel first.");
+  if(String.IsNullOrWhiteSpace(j.Title)||j.Title.Length>100||j.Title.IndexOfAny(new[]{'<','>'})>=0)throw new Exception("The title must be at most 100 characters and contain no < or >.");
+  if(Encoding.UTF8.GetByteCount(j.Desc??"")>5000||(j.Desc??"").IndexOfAny(new[]{'<','>'})>=0)throw new Exception("The description must be under 5000 UTF-8 bytes and contain no < or >.");
+  if(j.Tags.Sum(x=>x.Length+(x.Contains(" ")?2:0))+Math.Max(0,j.Tags.Count-1)>500)throw new Exception("Tags must fit within 500 characters including separators.");
+  if(String.IsNullOrWhiteSpace(j.Category))throw new Exception("Select a category.");
+  if(j.Audience!="yes"&&j.Audience!="no")throw new Exception("Select whether this video is made for kids.");
+  if(j.Mode<0||j.Mode>3)throw new Exception("Select visibility.");
   if(!j.FinalSent)CheckTime(j);
   if(String.IsNullOrEmpty(j.Video)){
-   if(!File.Exists(j.File))throw new Exception("Выберите видео. Если файл перемещён, верните его на прежнее место.");
+   if(!File.Exists(j.File))throw new Exception("Video file not found. Restore it to its original location.");
    Mime(j.File);var fi=new FileInfo(j.File);
-   if(fi.Length<1||fi.Length>256L*1024*1024*1024)throw new Exception("Файл пуст или больше 256 ГиБ.");
+   if(fi.Length<1||fi.Length>256L*1024*1024*1024)throw new Exception("The file is empty or larger than 256 GiB.");
    if(create){j.Size=fi.Length;j.Stamp=fi.LastWriteTimeUtc.Ticks;}
-   if(j.Size!=fi.Length||j.Stamp!=fi.LastWriteTimeUtc.Ticks)throw new Exception("Видео изменено. Создайте отдельную загрузку для новой версии.");
+   if(j.Size!=fi.Length||j.Stamp!=fi.LastWriteTimeUtc.Ticks)throw new Exception("The video changed. Create a separate upload for the new version.");
   }
   if(!String.IsNullOrEmpty(j.Image)&&!j.ThumbOK){
    ValidateImage(j.Image);long t=File.GetLastWriteTimeUtc(j.Image).Ticks;
    if(create)j.ImageStamp=t;
-   if(t!=j.ImageStamp)throw new Exception("Превью изменено. Верните исходное изображение.");
+   if(t!=j.ImageStamp)throw new Exception("The thumbnail changed. Restore the original image.");
   }
  }
  public static string Friendly(Exception e){
-  if(e is OperationCanceledException)return "Остановлено. Можно продолжить в очереди.";
-  if(e is WebException || e is SocketException)return "Не удалось связаться с Google. Проверьте подключение и повторите.";
-  if(e is UnauthorizedAccessException)return "Нет доступа к локальному файлу. Проверьте права на чтение и запись.";
-  if(e is CryptographicException)return "Windows не смогла прочитать защищённые данные. Откройте приложение под тем же пользователем.";
-  if(e is IOException)return "Ошибка чтения или записи. Проверьте доступность файлов и свободное место.";
+  if(e is OperationCanceledException)return "Stopped. Resume from the queue.";
+  if(e is WebException || e is SocketException)return "Could not reach Google. Check your connection and retry.";
+  if(e is UnauthorizedAccessException)return "Cannot access a local file. Check read and write permissions.";
+  if(e is CryptographicException)return "Windows could not read protected data. Use the same Windows account.";
+  if(e is IOException)return "File read or write failed. Check file access and free space.";
   return e.Message;
  }
 }
@@ -134,20 +148,20 @@ public sealed class Resp {
   var err=Util.Obj(obj,"error");var reason=Util.Str(Util.Items(err,"errors").FirstOrDefault(),"reason");
   if(reason=="")reason=Util.Str(obj,"error");
   switch(reason){
-   case "invalid_grant":case "invalid_token":throw new Exception("Google отклонил допуск. Подключите тот же канал повторно на вкладке «Каналы».");
-   case "invalid_client":throw new Exception("Google отклонил OAuth-клиент. Проверьте JSON приложения для компьютера.");
-   case "quotaExceeded":case "dailyLimitExceeded":throw new Exception("Исчерпана квота YouTube Data API. Продолжите после обновления квоты.");
-   case "uploadLimitExceeded":throw new Exception("YouTube временно ограничил число загрузок на канале.");
-   case "accessNotConfigured":throw new Exception("Включите YouTube Data API v3 в проекте Google Cloud.");
-   case "invalidPublishAt":throw new Exception("YouTube не принял время публикации. Выберите другое время.");
-   case "invalidCategoryId":throw new Exception("Категория недоступна на этом канале. Обновите список категорий.");
-   case "playlistNotFound":case "playlistItemsNotAccessible":throw new Exception("Плейлист удалён или недоступен.");
-   case "invalidImage":case "mediaBodyRequired":throw new Exception("YouTube не принял превью. Попробуйте JPG или PNG меньшего размера.");
+   case "invalid_grant":case "invalid_token":throw new Exception("Google rejected access. Reconnect the same channel.");
+   case "invalid_client":throw new Exception("Google rejected the OAuth client. Check the desktop client JSON.");
+   case "quotaExceeded":case "dailyLimitExceeded":throw new Exception("YouTube Data API quota exhausted. Retry after the quota resets.");
+   case "uploadLimitExceeded":throw new Exception("YouTube temporarily limited channel uploads.");
+   case "accessNotConfigured":throw new Exception("Enable YouTube Data API v3 in Google Cloud.");
+   case "invalidPublishAt":throw new Exception("YouTube rejected the publication time. Choose another.");
+   case "invalidCategoryId":throw new Exception("Category unavailable on this channel. Refresh categories.");
+   case "playlistNotFound":case "playlistItemsNotAccessible":throw new Exception("Playlist deleted or unavailable.");
+   case "invalidImage":case "mediaBodyRequired":throw new Exception("YouTube rejected the thumbnail. Try a smaller JPG or PNG.");
   }
-  if(Code==0) throw new Exception("Соединение прервано. Проверьте интернет и продолжите загрузку.");
+  if(Code==0) throw new Exception("Connection interrupted. Check your internet and resume the upload.");
   if(!Regex.IsMatch(reason??"","^[A-Za-z0-9._-]{1,60}$"))reason="";
-  string extra=Code==403?" Проверьте права канала, доступ к функции и включение YouTube Data API v3.":Code==401?" Подключите канал повторно.":"";
-  throw new Exception("Ответ Google HTTP "+Code+(String.IsNullOrEmpty(reason)?"":" ("+reason+")")+"."+extra);
+  string extra=Code==403?" Check channel permissions and YouTube Data API v3 access.":Code==401?" Reconnect the channel.":"";
+  throw new Exception("Google HTTP response "+Code+(String.IsNullOrEmpty(reason)?"":" ("+reason+")")+"."+extra);
  }
 }
 public interface IWire {Resp Send(string method,string url,string token,string type,byte[] bytes,int count,J headers,CancellationToken cancel);}

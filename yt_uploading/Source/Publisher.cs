@@ -33,19 +33,19 @@ public sealed class Publisher {
   var body=Encoding.UTF8.GetBytes(Util.Json(payload));
   var r=api.Request("POST",Api.Upload+"videos?uploadType=resumable&part="+parts+"&notifySubscribers="+(j.Notify?"true":"false"),body,"application/json; charset=utf-8",new J{{"X-Upload-Content-Length",j.Size.ToString(CultureInfo.InvariantCulture)},{"X-Upload-Content-Type",Util.Mime(j.File)}});
   r.Result();
-  if(!Api.Trusted(r.Location))throw new Exception("Google не вернул безопасный адрес сессии.");
+  if(!Api.Trusted(r.Location))throw new Exception("Google did not return a trusted session URL.");
   j.Session=r.Location;Step("Загрузка");
  }
  void Upload(){
   bool probe=!String.IsNullOrEmpty(j.Session);
   using(var fs=new FileStream(j.File,FileMode.Open,FileAccess.Read,FileShare.Read)){
-   if(fs.Length!=j.Size||File.GetLastWriteTimeUtc(j.File).Ticks!=j.Stamp)throw new Exception("Исходный файл изменился.");
+   if(fs.Length!=j.Size||File.GetLastWriteTimeUtc(j.File).Ticks!=j.Stamp)throw new Exception("The source file changed.");
    if(!probe)Start();
    byte[] b=new byte[Block];int fails=0,stalls=0;
    while(true){
     ct.ThrowIfCancellationRequested();Util.CheckTime(j);
     int len=probe?0:(int)Math.Min(Block,j.Size-j.Bytes);
-    if(len<0)throw new Exception("Ошибка размера сессии.");
+    if(len<0)throw new Exception("Invalid session size.");
     string range="bytes */"+j.Size;
     if(len>0){
      fs.Position=j.Bytes;int p=0;while(p<len){int n=fs.Read(b,p,len-p);if(n==0)throw new IOException();p+=n;}
@@ -56,19 +56,19 @@ public sealed class Publisher {
      if(++fails>5)r.Result();probe=true;Step("Восстановление связи",false);
      api.Delay(Math.Max(1000<<fails,Math.Min(120,r.Wait)*1000));continue;
     }
-    if(r.Code==404||r.Code==410)throw new Exception("Срок сессии истёк. Проверьте раздел «Контент» в YouTube Studio перед созданием новой загрузки.");
+    if(r.Code==404||r.Code==410)throw new Exception("The upload session expired. Check YouTube Studio before starting a new upload.");
     if(r.Code==308){
      var m=Regex.Match(r.Range??"",@"^(?:bytes=)?0-(\d+)$");long next=0;
      if(m.Success)next=Int64.Parse(m.Groups[1].Value)+1;
-     else if(!String.IsNullOrEmpty(r.Range))throw new Exception("Некорректный диапазон байтов от YouTube.");
-     if(next<0||next>j.Size)throw new Exception("Некорректная позиция загрузки.");
-     if(next<=j.Bytes){if(++stalls>5)throw new Exception("Передача остановилась. Попробуйте продолжить позже.");}else{stalls=0;fails=0;}
+     else if(!String.IsNullOrEmpty(r.Range))throw new Exception("YouTube returned an invalid byte range.");
+     if(next<0||next>j.Size)throw new Exception("Invalid upload position.");
+     if(next<=j.Bytes){if(++stalls>5)throw new Exception("The upload stalled. Resume later.");}else{stalls=0;fails=0;}
      j.Bytes=next;probe=next==j.Size;Step("Загрузка",false);
      if(r.Wait>0||probe)api.Delay(Math.Max(probe?1000:0,Math.Min(120,r.Wait)*1000));
      continue;
     }
     string id=Util.Str(r.Result(),"id");
-    if(!Regex.IsMatch(id,@"^[A-Za-z0-9_-]{1,60}$"))throw new Exception("YouTube не подтвердил идентификатор ролика. Продолжите для проверки сессии.");
+    if(!Regex.IsMatch(id,@"^[A-Za-z0-9_-]{1,60}$"))throw new Exception("YouTube did not confirm the video ID. Resume to check the session.");
     j.Bytes=j.Size;j.Video=id;j.Session=null;Step("Загружено");return;
    }
   }
@@ -81,21 +81,21 @@ public sealed class Publisher {
  void CheckPrivate(J info){
   if(!String.IsNullOrEmpty(j.PriorWhen)){
    var prior=new Job{Mode=0,When=j.PriorWhen};
-   if(!Matches(prior,info)||prior.Time()<=DateTime.UtcNow.AddSeconds(15))throw new Exception("Прежняя дата изменилась или публикация уже началась. Проверьте YouTube Studio.");
+   if(!Matches(prior,info)||prior.Time()<=DateTime.UtcNow.AddSeconds(15))throw new Exception("The previous schedule changed or publication has started. Check YouTube Studio.");
    return;
   }
-  var st=Util.Obj(info,"status");if(Util.Str(st,"privacyStatus")!="private"||Util.Str(st,"publishAt")!="")throw new Exception("Параметры доступа уже изменены на YouTube. Проверьте ролик в Studio.");
-  if(new[]{"failed","rejected","deleted"}.Contains(Util.Str(st,"uploadStatus")))throw new Exception("YouTube отклонил или удалил ролик. Проверьте причину в Studio.");
+  var st=Util.Obj(info,"status");if(Util.Str(st,"privacyStatus")!="private"||Util.Str(st,"publishAt")!="")throw new Exception("Visibility has already changed on YouTube. Check Studio.");
+  if(new[]{"failed","rejected","deleted"}.Contains(Util.Str(st,"uploadStatus")))throw new Exception("YouTube rejected or deleted the video. Check Studio.");
  }
  void Done(){
-  j.PriorWhen=null;j.Committed=true;j.Note="Подтверждено через YouTube API";
+  j.PriorWhen=null;j.Committed=true;j.Note="Confirmed by the YouTube API";
   Step(j.Mode==0?(j.Time()>DateTime.UtcNow?"Запланировано":"Опубликовано"):new[]{"","Закрытый доступ","По ссылке","Опубликовано"}[j.Mode]);
  }
  public void Run(){
   if(j.Committed)return;
   j.Note="";
   Util.Validate(j,false);
-  if(j.Owner!=c.Id)throw new Exception("Выберите исходный канал.");
+  if(j.Owner!=c.Id)throw new Exception("Select the original channel.");
   Step("Проверка канала");api.Identity();
   if(String.IsNullOrEmpty(j.Video))Upload();
   Step("Сверка с YouTube");var info=api.Info(j);
@@ -103,16 +103,16 @@ public sealed class Publisher {
   CheckPrivate(info);Util.CheckTime(j);
   if(!j.ThumbOK&&!String.IsNullOrEmpty(j.Image)){
    string proc=Util.Str(Util.Obj(info,"processingDetails"),"processingStatus");
-   if(proc=="failed"||proc=="terminated")throw new Exception("YouTube не смог обработать видео. Проверьте Studio.");
+   if(proc=="failed"||proc=="terminated")throw new Exception("YouTube could not process the video. Check Studio.");
    if(proc!="succeeded"&&Util.Str(Util.Obj(info,"status"),"uploadStatus")!="processed"){
-    if(j.WaitCount>=180){j.WaitCount=0;throw new Exception("Обработка длится больше часа. Продолжите позже, чтобы поставить превью.");}
+    if(j.WaitCount>=180){j.WaitCount=0;throw new Exception("Processing has taken over an hour. Resume later to set the thumbnail.");}
     j.WaitCount++;j.RetryUtc=DateTime.UtcNow.AddSeconds(20).Ticks;
-    j.Note="YouTube обрабатывает видео. Превью и расписание будут применены автоматически. Оставьте приложение открытым.";
+    j.Note="YouTube is processing the video. The thumbnail and schedule will be applied automatically. Keep Maker open.";
     Step("Обработка видео");throw new ProcessingWait();
    }
    j.WaitCount=0;j.RetryUtc=0;
    Step("Установка превью");var type=Util.ValidateImage(j.Image);var bytes=Extras.ImageBytes(j.Image,ref type);
-   if(File.GetLastWriteTimeUtc(j.Image).Ticks!=j.ImageStamp)throw new Exception("Превью изменилось.");
+   if(File.GetLastWriteTimeUtc(j.Image).Ticks!=j.ImageStamp)throw new Exception("The thumbnail changed.");
    api.Request("POST",Api.Upload+"thumbnails/set?uploadType=media&videoId="+j.Video,bytes,type).Result();
    j.ThumbOK=true;changed(j,true);
   }
@@ -131,7 +131,7 @@ public sealed class Publisher {
    if(n!=0)api.Delay(1600);
    if(Matches(j,api.Info(j))){Done();return;}
   }
-  throw new Exception("YouTube не подтвердил выбранный доступ или дату. Проверьте Studio и ограничения канала.");
+  throw new Exception("YouTube did not confirm visibility or schedule. Check Studio and channel restrictions.");
  }
 }
 }

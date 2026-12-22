@@ -50,18 +50,20 @@ The result is saved in `output\Scary_Roblox_Clips_<random>\`:
 ```text
 Scary_Roblox_Clips_<random>\
   Scary_Roblox_Clips_<random>.mp4
+  thumbnail.jpg
   metadata.txt
   metadata.json
 ```
 
 `metadata.txt` contains a copyable Gemini-generated YouTube title, description,
 keyword tags, and hashtags. The hashtags are already included in the description.
-`metadata.json` also includes the search theme, on-screen heading and video filename.
-Gemini receives the theme, clip labels and recent titles, headings and themes
+`metadata.json` also includes the search theme, on-screen heading, video filename
+and thumbnail filename. The thumbnail is extracted locally from the rendered video.
+Gemini receives the theme, clip labels, short review context and recent titles, headings and themes
 to generate this metadata; it may incur an additional API
 charge. Review the metadata and video, obtain reuse permission, and select the
-audience and visibility yourself before publishing. The separate uploader does
-not automatically import the metadata.
+audience and visibility yourself before publishing. Maker imports the video,
+thumbnail and metadata when generation is started in its interface.
 
 The finder stores its source clips separately in `get_data\output`. It selects
 8–20-second videos and generates one- or two-word titles. It searches until

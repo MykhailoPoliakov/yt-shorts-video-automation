@@ -15,12 +15,12 @@ namespace Kadr {
 public static class Auth {
  public const string TokenUrl="https://oauth2.googleapis.com/token",Scope="https://www.googleapis.com/auth/youtube.force-ssl";
  public static Channel Read(string alias,string path){
-  if(String.IsNullOrWhiteSpace(alias)||alias.Trim().Length>60)throw new Exception("Придумайте короткое имя канала.");
-  if(!File.Exists(path)||new FileInfo(path).Length>262144)throw new Exception("Выберите скачанный JSON OAuth-клиента Google.");
+  if(String.IsNullOrWhiteSpace(alias)||alias.Trim().Length>60)throw new Exception("Enter a short channel name.");
+  if(!File.Exists(path)||new FileInfo(path).Length>262144)throw new Exception("Select the downloaded Google OAuth client JSON.");
   J j;try{j=Util.Obj(Util.Parse(File.ReadAllText(path)),"installed");}catch{j=null;}
   var c=new Channel{Alias=alias.Trim(),Client=Util.Str(j,"client_id"),Secret=Util.Str(j,"client_secret")};
   if(!Regex.IsMatch(c.Client,@"^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$")||String.IsNullOrWhiteSpace(c.Secret))
-   throw new Exception("Нужен JSON OAuth 2.0 типа «Приложение для компьютера» (installed). Ключ API, веб-клиент и сервисный аккаунт не подходят.");
+   throw new Exception("A desktop OAuth client JSON is required. API keys, web clients and service accounts are not supported.");
   return c;
  }
  public static string AuthUrl(Channel c,string redirect,string state,string verifier){
@@ -45,15 +45,15 @@ public static class Auth {
      var q=HttpUtility.ParseQueryString(a[1].Substring(2));
      if(q["state"]!=state)continue;
      bool ok=!String.IsNullOrEmpty(q["code"])&&q["error"]==null;
-     string body="<!doctype html><meta charset=utf-8><title>Кадр</title><body style='background:#f6f7fa;color:#192338;font:20px Segoe UI;padding:10vw'><h2>Кадр</h2>"+(ok?"Ответ Google получен. Вернитесь в приложение для завершения входа.":"Разрешение не получено. Вернитесь в приложение.")+"</body>";
+     string body="<!doctype html><meta charset=utf-8><title>Maker</title><body style='background:#080808;color:#eeeeee;font:20px monospace;padding:10vw'>"+(ok?"Google responded. Return to Maker to finish signing in.":"Permission was not granted. Return to Maker.")+"</body>";
      var bytes=Encoding.UTF8.GetBytes("HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\nContent-Length: "+Encoding.UTF8.GetByteCount(body)+"\r\n\r\n"+body);
      try{stream.Write(bytes,0,bytes.Length);}catch(IOException){}
-     if(!ok)throw new Exception("Вы отменили вход или Google не предоставил разрешение.");
+     if(!ok)throw new Exception("Sign-in was cancelled or Google did not grant permission.");
      return q["code"];
     }
    }
   }
-  throw new Exception("Время входа истекло. Подключите канал ещё раз.");
+  throw new Exception("Sign-in timed out. Connect the channel again.");
  }
  public static void Login(Channel c,IWire wire,CancellationToken cancel,Action<string> manual=null){
   var server=new TcpListener(IPAddress.Loopback,0);server.Start();
@@ -63,13 +63,13 @@ public static class Auth {
    if(manual!=null)manual(AuthUrl(c,redirect,state,verifier));else Process.Start(new ProcessStartInfo(AuthUrl(c,redirect,state,verifier)){UseShellExecute=true});
    string code=ReadCallback(server,state,cancel);
    Token(c,wire,cancel,"grant_type=authorization_code&code="+Util.Esc(code)+"&redirect_uri="+Util.Esc(redirect)+"&code_verifier="+verifier);
-   if(String.IsNullOrEmpty(c.Refresh))throw new Exception("Google не вернул разрешение для работы по расписанию. Повторите вход с подтверждением доступа.");
+   if(String.IsNullOrEmpty(c.Refresh))throw new Exception("Google did not grant offline access. Sign in again and approve access.");
   }finally{server.Stop();}
  }
  public static void Token(Channel c,IWire wire,CancellationToken cancel,string args=null){
   var b=Encoding.UTF8.GetBytes("client_id="+Util.Esc(c.Client)+"&client_secret="+Util.Esc(c.Secret)+"&"+(args??("grant_type=refresh_token&refresh_token="+Util.Esc(c.Refresh))));
   var token=wire.Send("POST",TokenUrl,null,"application/x-www-form-urlencoded",b,b.Length,null,cancel).Result();
-  string access=Util.Str(token,"access_token");if(access=="")throw new Exception("Google не выдал токен доступа.");
+  string access=Util.Str(token,"access_token");if(access=="")throw new Exception("Google did not return an access token.");
   int ttl;if(!Int32.TryParse(Util.Str(token,"expires_in"),out ttl))ttl=3600;
   c.Access=access;c.Until=DateTime.UtcNow.AddSeconds(ttl-90);
   if(!String.IsNullOrEmpty(Util.Str(token,"refresh_token")))c.Refresh=Util.Str(token,"refresh_token");
@@ -85,7 +85,7 @@ public class Api {
  void Renew(){string old=c.Refresh;Auth.Token(c,wire,cancel);if(old!=c.Refresh)save();}
  public void Delay(int ms){if(cancel.WaitHandle.WaitOne(ms))throw new OperationCanceledException();}
  public Resp Request(string method,string url,byte[] b=null,string type=null,J headers=null,int n=-1,bool retry=true){
-  if(!Trusted(url))throw new Exception("YouTube вернул неизвестный адрес загрузки. Передача остановлена.");
+  if(!Trusted(url))throw new Exception("YouTube returned an untrusted upload address. Upload stopped.");
   bool refreshed=false;
   for(int tries=0;;tries++){
    cancel.ThrowIfCancellationRequested();
@@ -100,16 +100,16 @@ public class Api {
  public J Send(string method,string path,object body){return Request(method,Root+path,Encoding.UTF8.GetBytes(Util.Json(body)),"application/json; charset=utf-8",null,-1,false).Result();}
  public void Identity(){
   var list=Util.Items(Get("channels?mine=true&part=snippet&maxResults=50")).ToList();
-  if(list.Count==0)throw new Exception("У выбранной учётной записи нет канала YouTube. Выберите другой аккаунт.");
-  if(list.Count!=1)throw new Exception("Выберите один конкретный канал в окне авторизации Google.");
+  if(list.Count==0)throw new Exception("The selected account has no YouTube channel. Choose another account.");
+  if(list.Count!=1)throw new Exception("Select one channel in the Google sign-in window.");
   J ch=list[0],sn=Util.Obj(ch,"snippet");string id=Util.Str(ch,"id");
-  if(id==""||(!String.IsNullOrEmpty(c.Id)&&id!=c.Id))throw new Exception("Google вернул другой канал. Загрузка остановлена.");
+  if(id==""||(!String.IsNullOrEmpty(c.Id)&&id!=c.Id))throw new Exception("Google returned a different channel. Upload stopped.");
   c.Id=id;c.Name=Util.Str(sn,"title");c.Region=Util.Str(sn,"country");
   if(!Regex.IsMatch(c.Region,"^[A-Z]{2}$"))c.Region="US";
  }
  public void Options(){
-  var cats=Util.Items(Get("videoCategories?part=snippet&hl=ru&regionCode="+c.Region)).Where(x=>Util.Str(Util.Obj(x,"snippet"),"assignable")=="True").Select(o=>new Choice(Util.Str(o,"id"),Util.Str(Util.Obj(o,"snippet"),"title"))).OrderBy(x=>x.Title).ToList();
-  if(cats.Count==0)throw new Exception("YouTube не вернул доступных категорий. Обновите канал.");
+  var cats=Util.Items(Get("videoCategories?part=snippet&hl=en&regionCode="+c.Region)).Where(x=>Util.Str(Util.Obj(x,"snippet"),"assignable")=="True").Select(o=>new Choice(Util.Str(o,"id"),Util.Str(Util.Obj(o,"snippet"),"title"))).OrderBy(x=>x.Title).ToList();
+  if(cats.Count==0)throw new Exception("YouTube returned no categories. Refresh the channel.");
   var lists=new List<Choice>();string token="";
   do{
    var page=Get("playlists?part=snippet&mine=true&maxResults=50"+(token==""?"":"&pageToken="+Util.Esc(token)));
@@ -125,8 +125,8 @@ public class Api {
    info=Util.Items(Get("videos?part=snippet,status,processingDetails&id="+Util.Esc(j.Video))).FirstOrDefault();
    if(info!=null)break;
   }
-  if(info==null)throw new Exception("YouTube пока не возвращает загруженный ролик. Подождите и нажмите «Продолжить».");
-  if(Util.Str(Util.Obj(info,"snippet"),"channelId")!=j.Owner)throw new Exception("Канал ролика отличается от выбранного. Операция остановлена.");
+  if(info==null)throw new Exception("YouTube has not returned the uploaded video yet. Wait and select Resume.");
+  if(Util.Str(Util.Obj(info,"snippet"),"channelId")!=j.Owner)throw new Exception("The video belongs to a different channel. Operation stopped.");
   return info;
  }
  public void Playlist(Job j){

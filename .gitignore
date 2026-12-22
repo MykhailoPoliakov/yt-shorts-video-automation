@@ -2,12 +2,3 @@
 .env
 .env.*
 !.env.example
-
-# Uploader artifacts left under the previous directory name
-/yt_automation/Tools/
-/yt_automation/Rendered/
-/yt_automation/Source/testing/
-/yt_automation/Source/Kadr.exe
-/yt_automation/Source/Test.exe
-/yt_automation/Source/Smoke.exe
-/yt_automation/Source/CheckNetwork.exe

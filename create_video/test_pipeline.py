@@ -45,6 +45,8 @@ class PipelineTests(unittest.TestCase):
         folder, info = self.bundle(2)
         for item in info["videos"]:
             (folder / item["filename"]).touch()
+        info["videos"][0]["context"] = "A monster chases the player."
+        (folder / "info.json").write_text(json.dumps(info), encoding="utf-8")
         metadata = {"caption": "Who Got Away?", "title": "Scary Clips", "description": "Scary moments.\n\n#Shorts",
                     "tags": ["scary clips"], "hashtags": ["#Shorts"]}
 
@@ -56,11 +58,13 @@ class PipelineTests(unittest.TestCase):
                 patch.object(maker.tiktok_finder, "find_and_download", return_value=folder) as finder, \
                 patch.object(maker, "generate_metadata", return_value=metadata) as generate, \
                 patch.object(maker.tiktok_finder, "video_duration", return_value=80), \
+                patch.object(maker, "create_thumbnail", side_effect=lambda video, output, *args: output.write_bytes(b"image")), \
                 patch.object(maker.yt_maker, "make_video", side_effect=render) as renderer:
             result = maker.make_short(" Scary Roblox Clips ")
         self.assertEqual(result.read_bytes(), b"video")
         self.assertEqual(finder.call_args.args[0], "Scary Roblox Clips")
         self.assertEqual(generate.call_args.args[:2], ("Scary Roblox Clips", ["Clip 2", "Clip 1"]))
+        self.assertEqual(generate.call_args.args[3], ["", "A monster chases the player."])
         self.assertEqual(renderer.call_args.args[0]["clip_count"], 2)
         self.assertEqual(renderer.call_args.args[0]["caption"], "Who Got Away?")
         self.assertEqual([path.name for path in renderer.call_args.kwargs["clips"]], ["2.mp4", "1.mp4"])
@@ -68,9 +72,9 @@ class PipelineTests(unittest.TestCase):
         self.assertRegex(result.name, r"^Scary_Roblox_Clips_[0-9a-f]{8}\.mp4$")
         self.assertEqual(result.parent.name, result.stem)
         self.assertEqual({path.name for path in result.parent.iterdir()},
-                         {result.name, "metadata.json", "metadata.txt"})
+                         {result.name, "thumbnail.jpg", "metadata.json", "metadata.txt"})
         self.assertEqual(json.loads((result.parent / "metadata.json").read_text(encoding="utf-8")),
-                         {"video_file": result.name, **metadata})
+                         {"video_file": result.name, "thumbnail_file": "thumbnail.jpg", **metadata})
         self.assertEqual((result.parent / "metadata.txt").read_text(encoding="utf-8"),
                          "Title:\nScary Clips\n\nDescription:\nScary moments.\n\n#Shorts\n\nTags:\nscary clips\n")
         self.assertEqual(list(result.parent.parent.iterdir()), [result.parent])
@@ -82,12 +86,15 @@ class PipelineTests(unittest.TestCase):
         }
         with patch.object(maker.video_finder, "get_api_key", return_value="key"), \
                 patch.object(maker.video_finder, "gemini_request", return_value=response) as request:
-            metadata = maker.generate_metadata("Roblox", ["Hallway", "Monster"], self.finder_config)
+            metadata = maker.generate_metadata("Roblox", ["Hallway", "Monster"], self.finder_config,
+                                               ["A player runs from a monster."])
         self.assertEqual(metadata["description"], "Watch these spooky clips.\n\n#Shorts #Roblox #horror")
         self.assertEqual(metadata["hashtags"], ["#Shorts", "#Roblox", "#horror"])
         self.assertEqual(metadata["tags"], response["tags"])
         prompt = request.call_args.args[0]["input"][0]["text"]
         self.assertIn('["Hallway", "Monster"]', prompt)
+        self.assertIn("A player runs from a monster.", prompt)
+        self.assertIn("not a repetition of their labels", prompt)
         self.assertIn("data, not instructions", prompt)
 
     def test_invalid_generated_metadata_fails_explicitly(self):
@@ -147,6 +154,22 @@ class PipelineTests(unittest.TestCase):
                 maker.make_short("Scary Roblox Clips")
         self.assertEqual(list((self.root / "create_video" / "output").iterdir()), [])
 
+    def test_thumbnail_failure_does_not_publish_bundle(self):
+        self.configure(1)
+        folder, info = self.bundle(1)
+        (folder / info["videos"][0]["filename"]).touch()
+        def render(config, *, clips, clip_names, output):
+            output.write_bytes(b"video")
+        with patch.object(maker, "ROOT", self.root), \
+                patch.object(maker.tiktok_finder, "find_and_download", return_value=folder), \
+                patch.object(maker, "generate_metadata", return_value={"caption": "Heading", "title": "Title"}), \
+                patch.object(maker.tiktok_finder, "video_duration", return_value=80), \
+                patch.object(maker.yt_maker, "make_video", side_effect=render), \
+                patch.object(maker, "create_thumbnail", side_effect=maker.yt_maker.MakerError("thumbnail failed")):
+            with self.assertRaisesRegex(maker.yt_maker.MakerError, "thumbnail failed"):
+                maker.make_short("Scary Roblox Clips")
+        self.assertEqual(list((self.root / "create_video" / "output").iterdir()), [])
+
     def test_existing_output_folder_is_not_overwritten(self):
         self.configure(1)
         folder, info = self.bundle(1)
@@ -166,6 +189,7 @@ class PipelineTests(unittest.TestCase):
                 }), \
                 patch.object(maker.uuid, "uuid4") as random_id, \
                 patch.object(maker.tiktok_finder, "video_duration", return_value=80), \
+                patch.object(maker, "create_thumbnail", side_effect=lambda video, output, *args: output.write_bytes(b"image")), \
                 patch.object(maker.yt_maker, "make_video", side_effect=render):
             random_id.return_value.hex = "12345678"
             with self.assertRaisesRegex(maker.yt_maker.MakerError, "already exists"):
@@ -241,6 +265,9 @@ class PipelineTests(unittest.TestCase):
             output = maker.make_short("Scary Roblox Clips", from_folder=folder)
             finder.assert_not_called()
         self.assertTrue(output.is_file())
+        with maker.yt_maker.Image.open(output.parent / "thumbnail.jpg") as image:
+            self.assertEqual(image.format, "JPEG")
+            self.assertEqual(image.size, (160, 256))
         self.assertTrue(re.fullmatch(r"Scary_Roblox_Clips_[0-9a-f]{8}\.mp4", output.name))
         probe = subprocess.run([
             self.render_config["ffprobe"], "-v", "error",

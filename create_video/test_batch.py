@@ -74,6 +74,17 @@ class BatchTests(unittest.TestCase):
             self.assertEqual(maker.main(["--auto", "-q"]), 0)
         make.assert_not_called()
 
+    def test_result_file_reports_only_completed_video(self):
+        result = self.root / "result.json"
+        with patch.object(maker, "make_short", return_value=self.root / "video.mp4"):
+            self.assertEqual(maker.main(["theme", "--result-file", str(result)]), 0)
+        self.assertEqual(json.loads(result.read_text(encoding="utf-8")),
+                         {"video_file": str(self.root / "video.mp4")})
+        with patch.object(maker, "make_short", side_effect=maker.video_finder.FinderError("failed")):
+            missing = self.root / "missing.json"
+            self.assertEqual(maker.main(["theme", "--result-file", str(missing)]), 1)
+            self.assertFalse(missing.exists())
+
     def test_confirm_edit_reroll_and_visible_browser(self):
         self.request.side_effect = [{"topics": ["Fast jumps", "Tall towers"]}, {"topics": ["Lucky falls"]}]
         with patch("builtins.input", side_effect=["r 1", "2 Hidden doors", "y"]), \

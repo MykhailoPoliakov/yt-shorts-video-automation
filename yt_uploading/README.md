@@ -1,27 +1,60 @@
-# YouTube uploading · Kadr
+# Maker
 
-This folder contains the existing **Kadr** Windows application. It is separate
-from the Python maker; creating a video does not automatically upload it.
+Maker connects the existing Windows uploader to the Python video pipeline.
 
 ## Run
 
-Open `Kadr_2.exe` on Windows 10/11 with .NET Framework 4.8. To publish, enable
+First complete the [Python and browser setup](../README.md#quick-start). On
+Windows 10/11 with .NET Framework 4.8, build from the repository root and run:
+
+```powershell
+.\yt_uploading\Source\Build.ps1
+.\yt_uploading\Maker.exe
+```
+
+In the Shorts tab, select a channel, enter an optional topic and select **Create Short**. Leave it empty
+to have Gemini choose a Roblox topic. The log shows progress and the dedicated
+browser opens visibly; complete any TikTok sign-in or verification yourself.
+Generation can incur Gemini charges and can fail when TikTok restricts search
+or downloads. The stop button terminates the generation process and its
+children; an interrupted run may leave temporary files in the output folders.
+
+On success the MP4, title, description, tags and a thumbnail extracted from the
+video are imported into the read-only review form. No extra AI call is used for
+the thumbnail. The video and metadata remain in `create_video\output`,
+and source clips remain in `get_data\output`. Review the video and reuse rights.
+Nothing is uploaded automatically. To publish, enable
 YouTube Data API v3 in Google Cloud, create a desktop OAuth client and sign in
-through the app. Review the selected channel, title, audience and visibility
-before confirming a publication.
+through the app. Review the result, select the audience and visibility, and
+confirm publication. YouTube may restrict custom thumbnails for Shorts;
+errors are shown in the queue.
 
-For detailed Russian instructions, see [Kadr_2_RU.txt](Kadr_2_RU.txt). Local
-profile data is stored under `%LOCALAPPDATA%\KadrPublisher`.
+Existing channel and queue data remains under `%LOCALAPPDATA%\KadrPublisher`;
+the name is retained for compatibility.
 
-## Build and media tools
+## Scheduling
+
+Scheduled
+uploads require the PC and Maker to remain running until YouTube confirms the
+schedule. Closing Maker stops its local timer.
+
+The calendar and history show local records, not a live guarantee that a video
+became public. Verify the actual status in YouTube Studio; removing a local
+record does not cancel a YouTube schedule. Real uploads and publishing have
+not been verified by the local tests.
+
+Earlier development plans and outstanding publication-safety concerns are
+preserved in [docs](docs/plan.txt). These historical files may refer to the
+old application name or paths.
+
+## Build and test
 
 In PowerShell, from `Source`:
 
 ```powershell
-.\InstallMedia.ps1
-.\Build.ps1 -Tests -MediaTests
+.\Build.ps1 -Tests
 ```
 
-The installer downloads FFmpeg and whisper.cpp into this folder's `Tools`
-directory. The existing app also includes editing features; keep the tools
-beside the executable when using those features.
+The automatic Python pipeline uses the FFmpeg configured in `create_video`.
+Legacy media tests require the optional `InstallMedia.ps1` tools.
+`Source` contains the code and build scripts; keep it if you want to rebuild.

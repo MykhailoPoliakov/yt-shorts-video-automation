@@ -16,3 +16,8 @@ Replace TikTok browser search with Brave Search API discovery and check yt-dlp v
 Replace Brave discovery with Tavily basic searches and limit each run's query variations.
 Keep looking for full clips until the 60-second target is reached, with a 20-second clip limit and 50-search budget.
 Replace Tavily search with a dedicated interactive TikTok browser and scroll for more candidates.
+Connected the Windows Maker interface to the existing generation pipeline and publication metadata.
+Reuse Gemini's clip review context to generate more relevant titles without reviewing clips again.
+Removed obsolete Kadr distribution assets and organized its historical plans separately from Maker source.
+Generate a thumbnail from the rendered video and show read-only generated metadata for review in Maker.
+Place the built Maker executable at the top of yt_uploading while retaining its source separately.

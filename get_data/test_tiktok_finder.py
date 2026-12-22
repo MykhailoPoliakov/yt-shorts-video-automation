@@ -482,7 +482,7 @@ class TikTokFinderTests(unittest.TestCase):
             self.assertEqual({file.name for file in output[0].iterdir()}, {"1.mp4", "info.json"})
             details = json.loads((output[0] / "info.json").read_text(encoding="utf-8"))
             self.assertEqual(details, {"search_title": self.config["theme"], "videos": [
-                {"filename": "1.mp4", "title": "Scary Hallway", "video_id": "2",
+                {"filename": "1.mp4", "title": "Scary Hallway", "context": "gameplay", "video_id": "2",
                  "sha256": finder.fingerprint(output[0] / "1.mp4")},
             ]})
             self.assertEqual(download.call_count, 2)
@@ -662,7 +662,7 @@ class TikTokFinderTests(unittest.TestCase):
                              {"1.mp4", "2.mp4", "3.mp4", "4.mp4", "5.mp4", "info.json"})
             info = json.loads((output / "info.json").read_text(encoding="utf-8"))
             self.assertEqual(info, {"search_title": "scary roblox", "videos": [
-                {"filename": f"{i}.mp4", "title": f"Title {i}", "video_id": str(i),
+                {"filename": f"{i}.mp4", "title": f"Title {i}", "context": "", "video_id": str(i),
                  "sha256": finder.fingerprint(output / f"{i}.mp4")} for i in range(1, 6)
             ]})
             for item in info["videos"]:

@@ -59,7 +59,7 @@ into a new folder under `output`, containing
 {
   "search_title": "scary roblox moments",
   "videos": [
-    {"filename": "1.mp4", "title": "Quick Escape", "video_id": "123456789", "sha256": "..."}
+    {"filename": "1.mp4", "title": "Quick Escape", "context": "A player escapes a monster.", "video_id": "123456789", "sha256": "..."}
   ]
 }
 ```

@@ -1,13 +1,13 @@
 # Shorts automation
 
-Find clips, render a ranked Short, and publish it with the separate Windows
-uploader.
+Find clips, render a ranked Short, and review it for publication with the
+Windows Maker application or the command line.
 
 | Folder | Purpose |
 | --- | --- |
 | [get_data](get_data/README.md) | Search TikTok, review clips with Gemini, and download them |
 | [create_video](create_video/README.md) | Run the combined maker or render local clips |
-| [yt_uploading](yt_uploading/README.md) | Review and upload videos with the Kadr app |
+| [yt_uploading](yt_uploading/README.md) | Generate, review and upload videos with Maker |
 
 ## Quick start
 
@@ -39,11 +39,16 @@ If upgrading from the previous folder layout, restart terminals to pick up the
 updated FFmpeg PATH. In VS Code, select `create_video\.venv\Scripts\python.exe`
 as the Python interpreter if the old interpreter is still selected.
 
-The uploader is separate: the maker does **not** upload automatically. The
+To use the desktop interface, build and run `yt_uploading\Maker.exe`
+as described in [Maker setup](yt_uploading/README.md). Enter a topic or leave
+it blank for an automatically chosen Roblox topic. Maker imports the finished
+video and metadata into the publication form; it never uploads without your
+confirmation.
+
+The command-line maker does **not** upload automatically. The
 finder selects 8–20-second videos until five clips reach at least 60 seconds;
 Gemini checks English speech and screen text, screens for child suitability,
 and generates short labels, an on-screen heading and a distinct YouTube title.
 The renderer uses each complete video and
 keeps the entire picture visible. Review the result and obtain permission
-before publishing. Copy the metadata into your uploader, and select the
-audience and visibility yourself.
+before publishing. Select the audience and visibility yourself.

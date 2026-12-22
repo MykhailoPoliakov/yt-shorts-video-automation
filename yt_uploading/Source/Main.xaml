@@ -1,23 +1,23 @@
-<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#141518" TextElement.Foreground="#ECECF0" TextElement.FontFamily="Segoe UI" TextElement.FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True">
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#080808" TextElement.Foreground="#ECECF0" TextElement.FontFamily="Consolas" TextElement.FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True">
  <Grid.Resources>
  <Style TargetType="Button">
  <Setter Property="Background" Value="#303137"/><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="BorderThickness" Value="0"/><Setter Property="BorderBrush" Value="#424550"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="14,7"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template">
  <Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="box" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers>
  <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Opacity" Value=".8"/></Trigger>
- <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#B7ABFF"/><Setter TargetName="box" Property="BorderThickness" Value="1"/></Trigger>
+ <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#D0D0D0"/><Setter TargetName="box" Property="BorderThickness" Value="1"/></Trigger>
  <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Opacity" Value=".62"/></Trigger>
  <Trigger Property="IsEnabled" Value="False"><Setter TargetName="box" Property="Opacity" Value=".44"/></Trigger>
  </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
  </Style>
- <Style TargetType="Button" x:Key="primary" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#BAB1FF"/><Setter Property="Foreground" Value="#17122B"/><Setter Property="MinHeight" Value="44"/></Style>
+ <Style TargetType="Button" x:Key="primary" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#E6E6E6"/><Setter Property="Foreground" Value="#101010"/><Setter Property="MinHeight" Value="44"/></Style>
 
  <Style TargetType="TextBlock" x:Key="muted"><Setter Property="Foreground" Value="#A4A5B0"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="21"/></Style>
  <Style TargetType="TextBlock" x:Key="h"><Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
  <Style TargetType="TextBlock" x:Key="label"><Setter Property="Margin" Value="0,12,0,6"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
- <Style TargetType="Border" x:Key="card"><Setter Property="Background" Value="#1D1E23"/><Setter Property="BorderBrush" Value="#33343B"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="9"/><Setter Property="Padding" Value="18,16"/></Style>
- <Style TargetType="TextBox"><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="10,6"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="#24252B"/><Setter Property="BorderBrush" Value="#36373F"/><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+ <Style TargetType="Border" x:Key="card"><Setter Property="Background" Value="#121212"/><Setter Property="BorderBrush" Value="#33343B"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="9"/><Setter Property="Padding" Value="18,16"/></Style>
+ <Style TargetType="TextBox"><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="10,6"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="#181818"/><Setter Property="BorderBrush" Value="#36373F"/><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
  <Border BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" BorderThickness="1" CornerRadius="6"><ScrollViewer x:Name="PART_ContentHost"/></Border>
- <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#ACA0FF"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+ <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#D0D0D0"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
  <Style TargetType="ComboBox">
  <Setter Property="MinHeight" Value="36"/><Setter Property="VerticalContentAlignment" Value="Center"/>
  <Setter Property="Foreground" Value="#ECECF0"/><Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
@@ -25,12 +25,12 @@
  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid>
   <ToggleButton IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" ClickMode="Press" Focusable="False" Cursor="Hand">
    <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
-    <Border Name="Surface" Background="#24252B" CornerRadius="6" BorderThickness="1" BorderBrush="#36373F">
+    <Border Name="Surface" Background="#181818" CornerRadius="6" BorderThickness="1" BorderBrush="#36373F">
      <Path Stroke="#D4D5DC" StrokeThickness="1.5" Data="M0,0 L5,5 10,0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0"/>
     </Border>
     <ControlTemplate.Triggers>
      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#99A8BF"/></Trigger>
-     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#ACA0FF"/></Trigger>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#D0D0D0"/></Trigger>
     </ControlTemplate.Triggers>
    </ControlTemplate></ToggleButton.Template>
   </ToggleButton>
@@ -49,9 +49,9 @@
 
 <Style TargetType="Button" x:Key="top" BasedOn="{StaticResource {x:Type Button}}">
 <Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="0,0,5,0"/><Setter Property="FontSize" Value="14"/></Style>
-<Style TargetType="Button" x:Key="link" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#B9AFFD"/><Setter Property="MinHeight" Value="25"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="6,2"/></Style>
+<Style TargetType="Button" x:Key="link" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#D0D0D0"/><Setter Property="MinHeight" Value="25"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="6,2"/></Style>
 <Style TargetType="CheckBox"><Setter Property="Foreground" Value="#E2E3EA"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/></Style>
-<Style TargetType="RadioButton"><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="Margin" Value="0,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><StackPanel Orientation="Horizontal"><Border Name="Dot" Width="16" Height="16" Margin="0,0,9,0" BorderThickness="1" CornerRadius="8" BorderBrush="#61636D"><Ellipse Name="Tick" Width="6" Height="6"/></Border><ContentPresenter/></StackPanel><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Dot" Property="Background" Value="#B5AAFF"/><Setter TargetName="Dot" Property="BorderBrush" Value="#B5AAFF"/><Setter TargetName="Tick" Property="Fill" Value="White"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="RadioButton"><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="Margin" Value="0,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><StackPanel Orientation="Horizontal"><Border Name="Dot" Width="16" Height="16" Margin="0,0,9,0" BorderThickness="1" CornerRadius="8" BorderBrush="#61636D"><Ellipse Name="Tick" Width="6" Height="6"/></Border><ContentPresenter/></StackPanel><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Dot" Property="Background" Value="#D0D0D0"/><Setter TargetName="Dot" Property="BorderBrush" Value="#D0D0D0"/><Setter TargetName="Tick" Property="Fill" Value="White"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
 <Style TargetType="CheckBox" x:Key="switch" BasedOn="{StaticResource {x:Type CheckBox}}">
  <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
  <StackPanel Orientation="Horizontal" Background="Transparent">
@@ -61,13 +61,13 @@
   <ContentPresenter VerticalAlignment="Center" Margin="9,0,0,0"/>
  </StackPanel>
  <ControlTemplate.Triggers>
-  <Trigger Property="IsChecked" Value="True"><Setter TargetName="Rail" Property="Background" Value="#B7ABFF"/><Setter TargetName="Handle" Property="Fill" Value="#211B3B"/><Setter TargetName="Handle" Property="HorizontalAlignment" Value="Right"/></Trigger>
+  <Trigger Property="IsChecked" Value="True"><Setter TargetName="Rail" Property="Background" Value="#D0D0D0"/><Setter TargetName="Handle" Property="Fill" Value="#101010"/><Setter TargetName="Handle" Property="HorizontalAlignment" Value="Right"/></Trigger>
   <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
-  <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#B7ABFF"/></Trigger>
+  <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#D0D0D0"/></Trigger>
  </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
 </Style>
 <Style x:Key="icon" TargetType="Button" BasedOn="{StaticResource top}">
- <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/><Setter Property="FontSize" Value="16"/>
+ <Setter Property="FontFamily" Value="Consolas"/><Setter Property="FontSize" Value="13"/>
  <Setter Property="Foreground" Value="#ACADB8"/><Setter Property="Padding" Value="9,6"/><Setter Property="Margin" Value="2,0"/>
 </Style>
 <Style x:Key="mini" TargetType="TextBlock">
@@ -98,20 +98,15 @@
  <Border BorderBrush="#2F3036" BorderThickness="0,0,0,1">
   <DockPanel>
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-    <Button Name="AccountsNav" Style="{StaticResource top}" ToolTip="Профили YouTube" Content="Каналы"/>
-    <Button Name="SetupNav" Style="{StaticResource icon}" Content="&#xE713;" ToolTip="Настройки и ключи API" AutomationProperties.Name="Настройки"/>
-    <Button Name="Tray" Style="{StaticResource icon}" Content="&#xE896;" ToolTip="Свернуть в трей" AutomationProperties.Name="Свернуть в трей"/>
+    <Button Name="AccountsNav" Style="{StaticResource top}" ToolTip="YouTube channels" Content="Channels"/>
+    <Button Name="SetupNav" Style="{StaticResource top}" Content="Settings"/>
+    <Button Name="Tray" Style="{StaticResource top}" Content="Minimize"/>
    </StackPanel>
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-    <Grid Width="22" Height="26">
-     <Path Stroke="#B8AAFF" StrokeThickness="2.3" StrokeLineJoin="Round" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M 8,2 L 2,2 2,9 M 14,24 L 20,24 20,17 M 14,2 L 20,2 20,9 M 2,17 L 2,24 8,24"/>
-     <Path Fill="#B8AAFF" Data="M 8,8 L 15.5,13 8,18 Z"/>
-    </Grid>
-    <TextBlock Text="Кадр" FontSize="20" FontWeight="SemiBold" VerticalAlignment="Center" Margin="9,0,24,2"/>
     <Button Name="CreateNav" Style="{StaticResource top}" Content="Shorts"/>
-    <Button Name="QueueNav" Style="{StaticResource top}"><StackPanel Orientation="Horizontal"><TextBlock Text="Очередь"/><TextBlock Name="QueueCount" Foreground="#C0B5FF" Margin="4,0,0,0"/></StackPanel></Button>
-    <Button Name="CalendarNav" Style="{StaticResource top}" Content="Календарь"/>
-    <Button Name="HistoryNav" Style="{StaticResource top}" Content="История"/>
+    <Button Name="QueueNav" Style="{StaticResource top}"><StackPanel Orientation="Horizontal"><TextBlock Text="Queue"/><TextBlock Name="QueueCount" Foreground="#D0D0D0" Margin="4,0,0,0"/></StackPanel></Button>
+    <Button Name="CalendarNav" Style="{StaticResource top}" Content="Calendar"/>
+    <Button Name="HistoryNav" Style="{StaticResource top}" Content="History"/>
    </StackPanel>
   </DockPanel>
  </Border>
@@ -119,21 +114,21 @@
  <StackPanel>
  <TextBlock Name="Heading" Style="{StaticResource h}" FontSize="21"/>
  <TextBlock Name="Subheading" Style="{StaticResource muted}" Margin="0,0,0,15"/>
-<StackPanel Name="CalendarPage"><DockPanel Margin="0,5,0,18"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button Name="Prev" Content="‹" FontSize="18"/><Button Name="Today" Margin="8,0" Content="Сегодня"/><Button Name="Next" Content="›" FontSize="18"/></StackPanel><TextBlock Name="Month" FontSize="24" FontWeight="Bold"/></DockPanel>
+<StackPanel Name="CalendarPage"><DockPanel Margin="0,5,0,18"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button Name="Prev" Content="‹" FontSize="18"/><Button Name="Today" Margin="8,0" Content="Today"/><Button Name="Next" Content="›" FontSize="18"/></StackPanel><TextBlock Name="Month" FontSize="24" FontWeight="Bold"/></DockPanel>
 <UniformGrid Columns="7" Name="Dates"/><WrapPanel Name="Legend" Margin="5,8,0,15"/><StackPanel Name="Agenda"/></StackPanel>
 
 <StackPanel Name="SetupPage">
 <Border Style="{StaticResource card}"><StackPanel>
 <TextBlock Style="{StaticResource h}" Text="OpenAI API"/>
-<TextBlock Style="{StaticResource muted}" Text="Для сценария и описания отправляются название, язык, текст и до трёх кадров фрагмента. Запросы платные. Видео и звук остаются на ПК."/>
-<WrapPanel Margin="0,12"><PasswordBox Name="AIKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveAI" Content="Сохранить ключ" Margin="10,0"/><Button Name="ClearAI" Content="Удалить ключ"/></WrapPanel>
+<TextBlock Style="{StaticResource muted}" Text="Optional script and description generation sends the title, language, text and up to three frames to OpenAI. Charges may apply."/>
+<WrapPanel Margin="0,12"><PasswordBox Name="AIKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveAI" Content="Save key" Margin="10,0"/><Button Name="ClearAI" Content="Remove key"/></WrapPanel>
 <TextBlock Name="AIStatus" Style="{StaticResource muted}" Margin="0,0,0,12"/>
-<CheckBox Name="UseAI" Style="{StaticResource switch}" Content="Создавать описание при каждом анализе фрагмента"/>
+<CheckBox Name="UseAI" Style="{StaticResource switch}" Content="Generate a description during analysis"/>
 </StackPanel></Border>
 <Border Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
 <TextBlock Style="{StaticResource h}" Text="Google Cloud Translation"/>
-<TextBlock Style="{StaticResource muted}" Text="Перевод названия и описания. Работает только при выборе языков перевода. Возможна плата."/>
-<WrapPanel Margin="0,12"><PasswordBox Name="TranslationKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveKey" Content="Сохранить ключ" Margin="10,0"/><Button Name="ClearKey" Content="Удалить ключ"/><Button Name="TranslateConsole" Margin="10,0" Content="API  ↗"/></WrapPanel>
+<TextBlock Style="{StaticResource muted}" Text="Translate titles and descriptions when translation languages are selected. Charges may apply."/>
+<WrapPanel Margin="0,12"><PasswordBox Name="TranslationKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveKey" Content="Save key" Margin="10,0"/><Button Name="ClearKey" Content="Remove key"/><Button Name="TranslateConsole" Margin="10,0" Content="API  ↗"/></WrapPanel>
 <TextBlock Name="KeyStatus" Style="{StaticResource muted}"/>
 </StackPanel></Border>
 </StackPanel>
@@ -141,26 +136,26 @@
  <StackPanel Name="Channels"/>
  <Border Style="{StaticResource card}" MaxWidth="680" HorizontalAlignment="Left">
  <StackPanel>
- <TextBlock Text="Подключить канал" Style="{StaticResource h}"/>
- <TextBlock Style="{StaticResource muted}" Text="Включите YouTube Data API v3 и скачайте JSON клиента OAuth для компьютера. Проверьте ID канала после входа."/>
- <TextBlock Text="Имя канала в Кадре" Style="{StaticResource label}"/>
+ <TextBlock Text="Connect channel" Style="{StaticResource h}"/>
+ <TextBlock Style="{StaticResource muted}" Text="Enable YouTube Data API v3 and download a desktop OAuth client JSON. Verify the channel ID after signing in."/>
+ <TextBlock Text="Channel name" Style="{StaticResource label}"/>
  <TextBox Name="Alias" MaxLength="60"/>
  <Border Name="JsonDrop" AllowDrop="True" Margin="0,14,0,0" CornerRadius="7" Background="#26272E" Padding="10">
- <DockPanel><Button Name="PickJson" Content="Выбрать JSON" DockPanel.Dock="Right"/>
- <TextBlock Name="JsonName" Text="Перетащите JSON сюда" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/></DockPanel></Border>
- <TextBlock Text="Профиль браузера (необязательно)" Style="{StaticResource label}"/>
+ <DockPanel><Button Name="PickJson" Content="Select JSON" DockPanel.Dock="Right"/>
+ <TextBlock Name="JsonName" Text="Drop JSON here" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/></DockPanel></Border>
+ <TextBlock Text="Browser profile (optional)" Style="{StaticResource label}"/>
  <TextBox Name="Profile" MaxLength="80"/>
- <CheckBox Name="Manual" Content="Открыть ссылку вручную в другом браузере" Margin="0,12,0,0"/>
- <Button Name="CopyAuth" Visibility="Collapsed" Content="Скопировать ссылку входа" Margin="0,10,0,0"/>
- <WrapPanel Margin="0,16,0,0"><Button Name="Connect" Style="{StaticResource primary}" Content="Войти через Google"/>
- <Button Name="CancelLogin" Content="Отменить вход" Margin="8,0,0,0" Visibility="Collapsed"/></WrapPanel>
- <WrapPanel Margin="0,12,0,0"><Button Name="Cloud" Style="{StaticResource link}" Content="Google Cloud  ↗"/><Button Name="Help" Style="{StaticResource link}" Content="Клиенты OAuth  ↗"/><Button Name="GoogleAccess" Style="{StaticResource link}" Content="Разрешения  ↗"/></WrapPanel>
+ <CheckBox Name="Manual" Content="Open sign-in link in another browser" Margin="0,12,0,0"/>
+ <Button Name="CopyAuth" Visibility="Collapsed" Content="Copy sign-in link" Margin="0,10,0,0"/>
+ <WrapPanel Margin="0,16,0,0"><Button Name="Connect" Style="{StaticResource primary}" Content="Sign in with Google"/>
+ <Button Name="CancelLogin" Content="Cancel sign-in" Margin="8,0,0,0" Visibility="Collapsed"/></WrapPanel>
+ <WrapPanel Margin="0,12,0,0"><Button Name="Cloud" Style="{StaticResource link}" Content="Google Cloud  ↗"/><Button Name="Help" Style="{StaticResource link}" Content="OAuth clients  ↗"/><Button Name="GoogleAccess" Style="{StaticResource link}" Content="Permissions  ↗"/></WrapPanel>
  </StackPanel></Border>
 </StackPanel>
 <StackPanel Name="QueuePage" Visibility="Collapsed">
  <StackPanel Name="EmptyQueue" Margin="0,65,0,0" HorizontalAlignment="Center">
-  <TextBlock Text="Здесь пока нет роликов" Style="{StaticResource muted}" HorizontalAlignment="Center"/>
-  <Button Name="StartNew" Style="{StaticResource link}" Content="Открыть монтаж" Margin="0,10,0,0"/>
+  <TextBlock Text="No videos yet" Style="{StaticResource muted}" HorizontalAlignment="Center"/>
+  <Button Name="StartNew" Style="{StaticResource link}" Content="Create a Short" Margin="0,10,0,0"/>
  </StackPanel>
  <StackPanel Name="Jobs"/>
 </StackPanel>
@@ -170,20 +165,19 @@
  <Grid>
   <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Viewbox Stretch="Uniform" StretchDirection="Both">
-   <Border Width="306" Height="544" Name="FileDrop" AllowDrop="True" CornerRadius="10" Background="#0C0D10" BorderBrush="#34353C" BorderThickness="1">
+   <Border Width="306" Height="544" Name="FileDrop" AllowDrop="False" CornerRadius="10" Background="#080808" BorderBrush="#34353C" BorderThickness="1">
     <Grid ClipToBounds="True">
      <Image Name="Frame" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
      <Grid Name="DropPrompt" Margin="18">
       <Path Stroke="#454650" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 0,19 L 0,0 19,0 M 249,0 L 268,0 268,19 M 0,487 L 0,506 19,506 M 249,506 L 268,506 268,487"/>
       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-       <Path Data="M 1,11 L 1,3 Q 1,1 3,1 L 20,1 Q 22,1 22,3 L 22,19 Q 22,21 20,21 L 3,21 Q 1,21 1,19 Z M 22,8 L 30,4 30,18 22,14 M 8,11 L 15,11 M 11.5,7.5 L 11.5,14.5" Stroke="#A99FE6" StrokeThickness="1.7" StrokeLineJoin="Round" StrokeEndLineCap="Round" HorizontalAlignment="Center" Margin="0,0,0,15"/>
-       <Button Name="PickFile" Content="Выбрать видео" Padding="19,9" Background="#BAB1FF" Foreground="#18132B"/>
-       <TextBlock Text="или перетащите сюда" Style="{StaticResource mini}" HorizontalAlignment="Center" Margin="0,9,0,0"/>
+       <Button Name="PickFile" Content="Select video" Visibility="Collapsed"/>
+       <TextBlock Text="Your video will appear here" Style="{StaticResource mini}" HorizontalAlignment="Center" Margin="0,9,0,0"/>
       </StackPanel>
      </Grid>
-     <Button Name="ApplyClip" Visibility="Collapsed" Content="Обновить кадр" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-     <Button Name="PreviewMovie" Visibility="Collapsed" Background="#C0101116" Padding="13" MinWidth="52" MinHeight="52" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Воспроизвести готовый MP4" AutomationProperties.Name="Смотреть Short">
-      <Path Data="M0,0 L16,10 0,20 Z" Fill="#FAFAFE" Margin="4,0,0,0"/>
+     <Button Name="ApplyClip" Visibility="Collapsed" Content="Refresh preview" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <Button Name="PreviewMovie" Visibility="Collapsed" Background="#C0101116" Padding="13" MinWidth="52" MinHeight="52" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Play completed MP4" AutomationProperties.Name="Watch Short">
+      <TextBlock Text="Watch"/>
      </Button>
     </Grid>
    </Border>
@@ -195,141 +189,152 @@
  </Grid>
  <Grid Grid.Column="2">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <Border Background="#202126" Padding="3" CornerRadius="8" Margin="0,0,0,16">
+  <Border Background="#121212" Padding="3" CornerRadius="8" Margin="0,0,0,16">
+   <StackPanel>
+   <Grid Margin="0,0,0,8"><ComboBox Name="ChannelPick"/><TextBlock Name="NoChannel" Text="No channel connected" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#AAB8C8"/></Grid>
    <UniformGrid Columns="2">
-    <Button Name="CutTab" Content="Монтаж" MinHeight="33"/>
-    <Button Name="PostTab" Content="Публикация" MinHeight="33"/>
+    <Button Name="CutTab" Content="Create" MinHeight="33"/>
+    <Button Name="PostTab" Content="Review" MinHeight="33"/>
    </UniformGrid>
+   </StackPanel>
   </Border>
   <ScrollViewer Grid.Row="1" Name="Workspace" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Margin="0,0,5,0">
     <StackPanel Name="StudioPanel">
+     <TextBlock Text="Generation" Style="{StaticResource toolLabel}"/>
+     <TextBox Name="MakerTopic" ToolTip="Optional topic. Leave empty to choose a Roblox topic automatically."/>
+     <TextBlock Text="Optional topic; leave blank for automatic selection" Style="{StaticResource mini}" Margin="0,5,0,8"/>
+     <WrapPanel>
+      <Button Name="MakerStart" Content="Create Short" Style="{StaticResource primary}"/>
+      <Button Name="MakerStop" Content="Stop" Margin="8,0,0,0" Visibility="Collapsed"/>
+     </WrapPanel>
+     <TextBox Name="MakerLog" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="110" Margin="0,10,0,14" VerticalContentAlignment="Top"/>
+     <Expander Name="ManualEditor" Header="Manual editor" Foreground="#D0D0D0" Visibility="Collapsed">
+     <StackPanel>
      <DockPanel Name="SourceRow" Margin="0,0,0,14" Visibility="Collapsed">
-      <Button DockPanel.Dock="Right" Name="ReplaceFile" Content="Заменить" Style="{StaticResource link}"/>
-      <Button DockPanel.Dock="Right" Name="EditPath" Style="{StaticResource icon}" Content="&#xE70F;" ToolTip="Изменить путь" AutomationProperties.Name="Изменить путь"/>
-      <TextBlock Text="&#xE8B2;" FontFamily="Segoe MDL2 Assets" FontSize="18" Foreground="#B4B5C0" VerticalAlignment="Center" Margin="0,0,12,0"/>
+      <Button DockPanel.Dock="Right" Name="ReplaceFile" Content="Replace" Style="{StaticResource link}"/>
+      <Button DockPanel.Dock="Right" Name="EditPath" Style="{StaticResource link}" Content="Path"/>
       <StackPanel VerticalAlignment="Center">
        <TextBlock Name="FileLabel" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
        <TextBlock Name="FileHint" Style="{StaticResource mini}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
       </StackPanel>
      </DockPanel>
      <Grid Name="PathRow" Margin="0,0,0,14">
-      <TextBox Name="VideoPath" Padding="35,6,9,6" FontSize="13"/>
-      <Path Data="M 1,4 L 1,2 7,2 9,4 16,4 16,14 1,14 Z M 1,6 L 16,6" Stroke="#A5A6B1" StrokeThickness="1.3" StrokeLineJoin="Round" Margin="10,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
-      <TextBlock Name="PathHint" Margin="36,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="13" Text="Путь к видео" Foreground="#999AA6"/>
+      <TextBox Name="VideoPath" FontSize="13"/>
+      <TextBlock Name="PathHint" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="13" Text="Video path" Foreground="#999AA6"/>
      </Grid>
      <Grid Name="ClipControls">
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="2.4*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-      <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource toolLabel}" Text="Начало, с"/><TextBox Name="ClipStart" Text="0" MaxLength="12" ToolTip="Откуда начать фрагмент, в секундах"/></StackPanel>
-      <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Style="{StaticResource toolLabel}" Text="Длина, с"/><TextBox Name="ClipLength" Text="180" MaxLength="7" ToolTip="До 180 секунд или до конца видео"/></StackPanel>
+      <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource toolLabel}" Text="Start, s"/><TextBox Name="ClipStart" Text="0" MaxLength="12" ToolTip="Start time in seconds"/></StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Style="{StaticResource toolLabel}" Text="Length, s"/><TextBox Name="ClipLength" Text="180" MaxLength="7" ToolTip="Up to 180 seconds or the end of the video"/></StackPanel>
       <StackPanel Grid.Column="2">
-       <TextBlock Style="{StaticResource toolLabel}" Text="Кадр 9:16"/>
+       <TextBlock Style="{StaticResource toolLabel}" Text="Framing 9:16"/>
        <ComboBox Name="Framing" SelectedIndex="0">
-        <ComboBoxItem>Вписать с фоном</ComboBoxItem><ComboBoxItem>Обрезать по центру</ComboBoxItem>
+        <ComboBoxItem>Fit with background</ComboBoxItem><ComboBoxItem>Center crop</ComboBoxItem>
        </ComboBox>
       </StackPanel>
-      <Button Grid.Column="3" Name="Analyze" Style="{StaticResource icon}" VerticalAlignment="Bottom" Margin="6,0,0,0" Content="&#xE72C;" AutomationProperties.Name="Обновить фрагмент" ToolTip="Обновить кадр, распознавание и описание"/>
+      <Button Grid.Column="3" Name="Analyze" Style="{StaticResource link}" VerticalAlignment="Bottom" Margin="6,0,0,0" Content="Refresh"/>
      </Grid>
      <Border Height="1" Background="#303137" Margin="0,19,0,16"/>
      <Grid>
       <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
       <StackPanel Margin="0,0,12,0">
-       <TextBlock Style="{StaticResource toolLabel}" Text="Озвучка"/>
-       <DockPanel><Button DockPanel.Dock="Right" Name="Listen" Content="&#xE768;" Style="{StaticResource icon}" Margin="6,0,0,0" ToolTip="Послушать голос" Visibility="Collapsed" AutomationProperties.Name="Послушать голос"/><ComboBox Name="Voice"/></DockPanel>
+       <TextBlock Style="{StaticResource toolLabel}" Text="Voice"/>
+       <DockPanel><Button DockPanel.Dock="Right" Name="Listen" Content="Listen" Style="{StaticResource link}" Margin="6,0,0,0" Visibility="Collapsed"/><ComboBox Name="Voice"/></DockPanel>
       </StackPanel>
       <StackPanel Grid.Column="1">
-       <TextBlock Style="{StaticResource toolLabel}" Text="Язык"/>
-       <TextBox Name="Lang" Text="ru" MaxLength="15" ToolTip="Язык распознавания и текста: ru, en, de…"/>
+       <TextBlock Style="{StaticResource toolLabel}" Text="Language"/>
+       <TextBox Name="Lang" Text="en" MaxLength="15" ToolTip="Speech and text language, e.g. en or de"/>
       </StackPanel>
      </Grid>
      <WrapPanel Margin="0,16,0,16">
-      <CheckBox Name="Burn" Style="{StaticResource switch}" Content="Вшить субтитры" Margin="0,2,21,2"/>
-      <CheckBox Name="Mix" Style="{StaticResource switch}" Content="Фон 15 %" ToolTip="Смешать голос с исходным звуком" Margin="0,2,0,2" Visibility="Collapsed"/>
+      <CheckBox Name="Burn" Style="{StaticResource switch}" Content="Burn subtitles" Margin="0,2,21,2"/>
+      <CheckBox Name="Mix" Style="{StaticResource switch}" Content="Background 15%" ToolTip="Mix voice with original audio" Margin="0,2,0,2" Visibility="Collapsed"/>
      </WrapPanel>
      <DockPanel Margin="0,0,0,6">
-      <Button DockPanel.Dock="Right" Name="WriteScript" Content="Сценарий с ИИ" Style="{StaticResource link}" ToolTip="Создать текст озвучки по выбранному фрагменту через OpenAI API"/>
-      <TextBlock Text="Текст ролика" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+      <Button DockPanel.Dock="Right" Name="WriteScript" Content="AI script" Style="{StaticResource link}" ToolTip="Generate a script from the clip with OpenAI"/>
+      <TextBlock Text="Script" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
      </DockPanel>
      <Grid>
       <TextBox Name="Script" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" Height="120" AcceptsReturn="True" VerticalContentAlignment="Top" MaxLength="20000" Padding="12,10"/>
-      <TextBlock Name="ScriptHint" Text="Распознанная речь или свой текст" Foreground="#989AA7" Margin="13,11" IsHitTestVisible="False"/>
+      <TextBlock Name="ScriptHint" Text="Transcription or script" Foreground="#989AA7" Margin="13,11" IsHitTestVisible="False"/>
      </Grid>
+     </StackPanel>
+     </Expander>
     </StackPanel>
     <StackPanel Name="PublishPanel" Visibility="Collapsed">
-     <DockPanel Margin="0,0,0,13">
-      <Grid><ComboBox Name="ChannelPick"/><TextBlock Name="NoChannel" Text="Канал не подключён" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#AAB8C8"/></Grid>
-     </DockPanel>
      <Border Name="Fields">
       <StackPanel>
-       <DockPanel Margin="0,0,0,6"><TextBlock Name="TitleCount" DockPanel.Dock="Right" Text="0 / 100" Style="{StaticResource mini}"/><TextBlock Text="Название" FontWeight="SemiBold"/></DockPanel>
-       <TextBox Name="Title" MaxLength="100"/>
-       <DockPanel Margin="0,10,0,6"><Button DockPanel.Dock="Right" Name="RefreshDesc" Style="{StaticResource link}" Content="Обновить"/><TextBlock Text="Описание" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
-       <TextBox Name="Desc" TextWrapping="Wrap" Height="91" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
-       <TextBlock Name="Bytes" Style="{StaticResource mini}" Text="0 / 5000 байт" HorizontalAlignment="Right" Margin="0,3,0,0"/>
-       <Border Name="ImageDrop" AllowDrop="True" Background="Transparent">
+       <DockPanel Margin="0,0,0,6"><TextBlock Name="TitleCount" DockPanel.Dock="Right" Text="0 / 100" Style="{StaticResource mini}"/><TextBlock Text="Title" FontWeight="SemiBold"/></DockPanel>
+       <TextBox Name="Title" MaxLength="100" IsReadOnly="True"/>
+       <DockPanel Margin="0,10,0,6"><Button DockPanel.Dock="Right" Name="RefreshDesc" Style="{StaticResource link}" Content="Refresh" Visibility="Collapsed"/><TextBlock Text="Description" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
+       <TextBox Name="Desc" IsReadOnly="True" TextWrapping="Wrap" Height="91" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+       <TextBlock Name="Bytes" Style="{StaticResource mini}" Text="0 / 5000 bytes" HorizontalAlignment="Right" Margin="0,3,0,0"/>
+       <Border Name="ImageDrop" AllowDrop="False" Background="Transparent">
         <DockPanel Margin="0,6">
-         <Button Name="RemoveImage" DockPanel.Dock="Right" Content="Убрать" Style="{StaticResource link}" Visibility="Collapsed"/>
-         <Button Name="PickImage" DockPanel.Dock="Right" Content="Выбрать" Style="{StaticResource link}"/>
+         <Button Name="RemoveImage" DockPanel.Dock="Right" Content="Remove" Style="{StaticResource link}" Visibility="Collapsed"/>
+         <Button Name="PickImage" DockPanel.Dock="Right" Content="Select" Style="{StaticResource link}" Visibility="Collapsed"/>
          <Image Name="Thumb" Height="43" MaxWidth="68" Stretch="Uniform" Margin="0,0,10,0"/>
-         <StackPanel VerticalAlignment="Center"><TextBlock Text="Обложка" FontWeight="SemiBold"/><TextBlock Name="ImageHint" Style="{StaticResource mini}" Text="Выбор YouTube"/></StackPanel>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="Thumbnail" FontWeight="SemiBold"/><TextBlock Name="ImageHint" Style="{StaticResource mini}" Text="Selected by YouTube"/></StackPanel>
         </DockPanel>
        </Border>
-       <ComboBox Name="Audience" SelectedIndex="0" Margin="0,8,0,12"><ComboBoxItem>Выберите аудиторию</ComboBoxItem><ComboBoxItem>Не для детей</ComboBoxItem><ComboBoxItem>Для детей</ComboBoxItem></ComboBox>
+       <ComboBox Name="Audience" SelectedIndex="0" Margin="0,8,0,12"><ComboBoxItem>Select audience</ComboBoxItem><ComboBoxItem>Not made for kids</ComboBoxItem><ComboBoxItem>Made for kids</ComboBoxItem></ComboBox>
       </StackPanel>
      </Border>
-     <WrapPanel Margin="0,3,0,6"><RadioButton Name="Timed" GroupName="Plan" IsChecked="True" Content="По расписанию" Margin="0,4,22,4"/><RadioButton Name="Now" GroupName="Plan" Content="Сейчас"/></WrapPanel>
-     <ComboBox Name="Mode" SelectedIndex="0" Margin="0,4,0,0"><ComboBoxItem Visibility="Collapsed">По расписанию</ComboBoxItem><ComboBoxItem>Закрытый доступ</ComboBoxItem><ComboBoxItem>Доступ по ссылке</ComboBoxItem><ComboBoxItem>Опубликовать сразу</ComboBoxItem></ComboBox>
+     <WrapPanel Margin="0,3,0,6"><RadioButton Name="Timed" GroupName="Plan" IsChecked="True" Content="Scheduled" Margin="0,4,22,4"/><RadioButton Name="Now" GroupName="Plan" Content="Now"/></WrapPanel>
+     <TextBlock Text="Select visibility for immediate upload" Style="{StaticResource mini}" Margin="0,0,0,4"/>
+     <ComboBox Name="Mode" SelectedIndex="-1" Margin="0,4,0,0"><ComboBoxItem Visibility="Collapsed">Scheduled</ComboBoxItem><ComboBoxItem>Private</ComboBoxItem><ComboBoxItem>Unlisted</ComboBoxItem><ComboBoxItem>Public</ComboBoxItem></ComboBox>
      <StackPanel Name="Schedule">
       <DockPanel>
        <TextBox Name="Hour" Width="92" Text="21:00" DockPanel.Dock="Right" Margin="10,0,0,0"/>
-       <Border Background="#24252B" Padding="6,3" CornerRadius="8"><DatePicker Name="Day" Language="ru-RU" Height="34" BorderThickness="0" Background="Transparent" Foreground="White">
-<DatePicker.Resources><Style TargetType="DatePickerTextBox"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DatePickerTextBox"><Border Background="#24252B" Padding="4,0"><ScrollViewer Name="PART_ContentHost" VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter><Setter Property="Foreground" Value="White"/></Style></DatePicker.Resources></DatePicker></Border>
+       <Border Background="#181818" Padding="6,3" CornerRadius="8"><DatePicker Name="Day" Language="en-US" Height="34" BorderThickness="0" Background="Transparent" Foreground="White">
+<DatePicker.Resources><Style TargetType="DatePickerTextBox"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DatePickerTextBox"><Border Background="#181818" Padding="4,0"><ScrollViewer Name="PART_ContentHost" VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter><Setter Property="Foreground" Value="White"/></Style></DatePicker.Resources></DatePicker></Border>
 
       </DockPanel>
       <ComboBox Name="Zone" Margin="0,7,0,0" FontSize="12"/>
       <DockPanel Margin="0,10,0,2">
-       <TextBlock Name="LeadNumber" Foreground="#B8AAFF" DockPanel.Dock="Right" Margin="10,0,0,0"/>
-       <TextBlock Text="Начать за" Style="{StaticResource mini}" Margin="0,0,10,0"/>
-       <Slider Name="Lead" Minimum="5" Maximum="120" Value="15" TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Foreground="#B5AAFF" Height="24">
+       <TextBlock Name="LeadNumber" Foreground="#D0D0D0" DockPanel.Dock="Right" Margin="10,0,0,0"/>
+       <TextBlock Text="Upload before" Style="{StaticResource mini}" Margin="0,0,10,0"/>
+       <Slider Name="Lead" Minimum="5" Maximum="120" Value="15" TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Foreground="#D0D0D0" Height="24">
 <Slider.Template><ControlTemplate TargetType="Slider"><Grid Background="Transparent">
 <Track Name="PART_Track">
-<Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border CornerRadius="2" Height="4" Background="#B5AAFF"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
-<Track.Thumb><Thumb Width="15" Height="15"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="#B5AAFF"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+<Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border CornerRadius="2" Height="4" Background="#D0D0D0"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+<Track.Thumb><Thumb Width="15" Height="15"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="#D0D0D0"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
 <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border CornerRadius="2" Height="4" Background="#494C56"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
 </Track></Grid></ControlTemplate></Slider.Template></Slider>
 
       </DockPanel>
       <TextBlock Name="WhenText" Style="{StaticResource muted}" Margin="0,3,0,0" FontSize="12"/>
      </StackPanel>
-     <Expander Header="Параметры канала и теги" Foreground="#D4D3DE" Margin="0,14,0,12">
+     <Expander Header="Channel settings and tags" Foreground="#D4D3DE" Margin="0,14,0,12" Visibility="Collapsed">
       <StackPanel Name="Advanced">
-       <TextBlock Style="{StaticResource label}" Text="Категория"/><ComboBox Name="Category"/>
-       <TextBlock Text="Плейлист" Style="{StaticResource label}"/><ComboBox Name="Playlist"/>
-       <TextBlock Style="{StaticResource label}" Text="Теги через запятую"/><TextBox Name="Tags" TextWrapping="Wrap" AcceptsReturn="True" Height="54" VerticalContentAlignment="Top"/>
+       <TextBlock Style="{StaticResource label}" Text="Category"/><ComboBox Name="Category"/>
+       <TextBlock Text="Playlist" Style="{StaticResource label}"/><ComboBox Name="Playlist"/>
+       <TextBlock Style="{StaticResource label}" Text="Tags"/><TextBox Name="Tags" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Height="54" VerticalContentAlignment="Top"/>
        <TextBlock Name="TagCount" Style="{StaticResource mini}" Text="0 / 500" HorizontalAlignment="Right" Margin="0,3,0,0"/>
-       <TextBlock Text="Реалистичный контент с обработкой или ИИ" TextWrapping="Wrap" Style="{StaticResource label}"/>
-       <ComboBox Name="Artificial" SelectedIndex="0"><ComboBoxItem>Не указывать</ComboBoxItem><ComboBoxItem>Нет</ComboBoxItem><ComboBoxItem>Да</ComboBoxItem></ComboBox>
-       <CheckBox Name="Notify" Style="{StaticResource switch}" Content="Уведомить подписчиков" Margin="0,12,0,0"/>
-       <TextBlock Style="{StaticResource label}" Text="Языки перевода через запятую"/><TextBox Name="Targets"/>
-       <Button Name="Defaults" Margin="0,12,0,0" Content="Сохранить настройки канала"/>
+       <TextBlock Text="Altered or synthetic content" TextWrapping="Wrap" Style="{StaticResource label}"/>
+       <ComboBox Name="Artificial" SelectedIndex="0"><ComboBoxItem>Unspecified</ComboBoxItem><ComboBoxItem>No</ComboBoxItem><ComboBoxItem>Yes</ComboBoxItem></ComboBox>
+       <CheckBox Name="Notify" Style="{StaticResource switch}" Content="Notify subscribers" Margin="0,12,0,0"/>
+       <TextBlock Style="{StaticResource label}" Text="Translation languages"/><TextBox Name="Targets"/>
+       <Button Name="Defaults" Margin="0,12,0,0" Content="Save channel settings"/>
       </StackPanel>
      </Expander>
     </StackPanel>
    </StackPanel>
   </ScrollViewer>
   <StackPanel Grid.Row="2" Margin="0,10,5,0">
-   <ProgressBar Name="MediaProgress" IsIndeterminate="True" Height="3" Margin="0,0,0,6" Visibility="Collapsed" Foreground="#B6A9FF" Background="#36343E" BorderThickness="0"/>
+   <ProgressBar Name="MediaProgress" IsIndeterminate="True" Height="3" Margin="0,0,0,6" Visibility="Collapsed" Foreground="#D0D0D0" Background="#36343E" BorderThickness="0"/>
    <DockPanel Margin="0,0,0,10">
-    <Button Name="StopMedia" DockPanel.Dock="Right" Content="Стоп" Style="{StaticResource link}" Visibility="Collapsed"/>
-    <TextBlock Name="StudioStatus" Style="{StaticResource muted}" FontSize="13" VerticalAlignment="Center" Text="До 3 минут · MP4"/>
+    <Button Name="StopMedia" DockPanel.Dock="Right" Content="Stop" Style="{StaticResource link}" Visibility="Collapsed"/>
+    <TextBlock Name="StudioStatus" Style="{StaticResource muted}" FontSize="13" VerticalAlignment="Center" Text="Up to 3 minutes · MP4"/>
    </DockPanel>
    <DockPanel Name="ExportBar">
-    <Button Name="ShowFolder" DockPanel.Dock="Right" Content="Папка" Margin="8,0,0,0" ToolTip="Показать готовый файл" AutomationProperties.Name="Показать файл" Visibility="Collapsed"/>
-    <Button Name="Render" Style="{StaticResource primary}" Content="Собрать Short"/>
+    <Button Name="ShowFolder" DockPanel.Dock="Right" Content="Folder" Margin="8,0,0,0" ToolTip="Show completed file" AutomationProperties.Name="Show file" Visibility="Collapsed"/>
+    <Button Name="Render" Style="{StaticResource primary}" Content="Render Short"/>
    </DockPanel>
    <StackPanel Name="SubmitBar" Visibility="Collapsed">
-    <Button Name="Submit" Style="{StaticResource primary}" Content="Проверить и запланировать"/>
-    <Button Name="AbortEdit" Content="Отменить перенос" Visibility="Collapsed" Margin="0,5,0,0"/>
+    <Button Name="Submit" Style="{StaticResource primary}" Content="Review and schedule"/>
+    <Button Name="AbortEdit" Content="Cancel reschedule" Visibility="Collapsed" Margin="0,5,0,0"/>
     <TextBlock Name="Explain" Style="{StaticResource muted}" FontSize="12" Margin="0,4,0,0"/>
    </StackPanel>
   </StackPanel>

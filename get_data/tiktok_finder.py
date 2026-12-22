@@ -302,7 +302,8 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
         "Consider the full video: accept only if it shows relevant raw source footage "
         "and a meaningful event. "
         "Reject reaction-to-another-video overlays, compilations, unrelated or uncertain content. "
-        "A player reacting to their own gameplay is allowed. Briefly explain the decision. "
+        "A player reacting to their own gameplay is allowed. Briefly explain the decision; "
+        "for an accepted clip describe the actual visible event in one short sentence. "
         "Write in simple, playful English for young viewers. Give each accepted clip a punchy "
         "one- or two-word label for the actual twist or action, not a generic label or emoji. "
         "Do not invent events. For a rejected video, use an empty title."
@@ -483,6 +484,7 @@ def create_output(candidates, theme, ready, output_root):
         "search_title": theme,
         "videos": [
             {"filename": f"{number}.mp4", "title": candidate["ai_title"],
+             "context": candidate.get("context", ""),
              "video_id": candidate["url"].rsplit("/", 1)[-1],
              "sha256": candidate["sha256"]}
             for number, candidate in enumerate(candidates, 1)
@@ -567,6 +569,7 @@ def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
                     accepted_path = staging / f"accepted-{uuid.uuid4().hex}.mp4"
                     video.rename(accepted_path)
                     item = {**candidate, "sha256": digest, "ai_title": review["title"].strip(),
+                            "context": review["reason"].strip(),
                             "duration": duration, "path": accepted_path, "channel_key": channel}
                     if replace is None:
                         selected.append(item)

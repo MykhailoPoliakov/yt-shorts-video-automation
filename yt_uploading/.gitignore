@@ -1,8 +1,8 @@
 # Local media tools, generated videos and test fixtures
 /Tools/
 /Rendered/
+/Maker.exe
+/Smoke.exe
+/CheckNetwork.exe
 /Source/testing/
-/Source/Kadr.exe
 /Source/Test.exe
-/Source/Smoke.exe
-/Source/CheckNetwork.exe

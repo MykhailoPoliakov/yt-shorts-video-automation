@@ -8,3 +8,6 @@ Use complete 8–20-second clips without cropping the picture and generate one- 
 Keep searching until five clips reach the configured minimum video length or the search budget is exhausted.
 Keep each finished video with its YouTube publication metadata in a unique folder.
 Find TikTok videos in a dedicated browser; allow the user to sign in or verify when needed.
+Provide a minimal terminal-style Maker interface for generation and reviewed publication.
+Use clip review context to create an interesting title that matches the footage.
+Extract a video-frame thumbnail locally and require confirmation before upload.
