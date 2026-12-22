@@ -107,7 +107,7 @@ def wrap_title(draw, text, font, max_width):
 
 def make_overlay(config, clips, playing, destination, clip_names=None):
     width, height = config["width"], config["height"]
-    header = round(height * 0.19)
+    header = header_height(height)
     image = Image.new("RGBA", (width, height))
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, width, header), fill="black")
@@ -167,12 +167,17 @@ def has_audio(config, clip):
     return bool(json.loads(result.stdout).get("streams"))
 
 
+def header_height(height):
+    # Keep both the header offset and the video area even for YUV 4:2:0.
+    return 2 * round(height * 0.19 / 2)
+
+
 def render_segment(config, clip, overlay, output, workdir):
     width, height, fps = config["width"], config["height"], config["fps"]
-    header = round(height * 0.19)
+    header = header_height(height)
     video_height = height - header
     aspect = "increase" if config["fit"] == "crop" else "decrease"
-    scale = f"scale={width}:{video_height}:force_original_aspect_ratio={aspect}"
+    scale = f"scale={width}:{video_height}:force_original_aspect_ratio={aspect}:force_divisible_by=2"
     if config["fit"] == "crop":
         scale += f",crop={width}:{video_height}"
     else:

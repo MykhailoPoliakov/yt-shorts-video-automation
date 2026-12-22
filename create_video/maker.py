@@ -48,6 +48,33 @@ def load_finder_clips(folder, theme, count):
     return list(reversed(clips)), list(reversed(titles))
 
 
+def clean_tags(values, *, hashtags=False):
+    if isinstance(values, str):
+        values = values.split(",")
+    if not isinstance(values, list):
+        return []
+    cleaned = []
+    seen = set()
+    length = 0
+    for value in values:
+        if not isinstance(value, str):
+            continue
+        tag = " ".join(value.strip().lstrip("#").split())
+        if hashtags:
+            tag = re.sub(r"\W", "", tag)
+        if not any(c.isalnum() for c in tag) or any(c in tag for c in "<>#,"):
+            continue
+        if len(tag) > 100 or tag.casefold() in seen:
+            continue
+        cost = len(tag) + (2 if " " in tag else 0) + bool(cleaned)
+        if not hashtags and length + cost > 500:
+            continue
+        length += cost
+        seen.add(tag.casefold())
+        cleaned.append("#" + tag if hashtags else tag)
+    return cleaned
+
+
 def generate_metadata(theme, clip_titles, config):
     api_key = video_finder.get_api_key("GEMINI_API_KEY")
     if not api_key:
@@ -80,35 +107,22 @@ def generate_metadata(theme, clip_titles, config):
     }, api_key)
     title = result.get("title")
     description = result.get("description")
-    tags = result.get("tags")
-    hashtags = result.get("hashtags")
     if not isinstance(title, str) or not isinstance(description, str):
         raise video_finder.FinderError("Gemini returned invalid publish metadata.")
     title, description = title.strip(), description.strip()
     if (not title or len(title) > 100 or any(char in title for char in "<>\r\n")
             or not description or any(char in description for char in "<>")):
         raise video_finder.FinderError("Gemini returned an invalid video title or description.")
-    if (not isinstance(tags, list) or not tags or not all(isinstance(tag, str) for tag in tags)
-            or not isinstance(hashtags, list) or len(hashtags) > 4
-            or not all(isinstance(tag, str) for tag in hashtags)):
-        raise video_finder.FinderError("Gemini returned invalid tags or hashtags.")
-    tags = [tag.strip() for tag in tags]
-    hashtags = [tag.strip() for tag in hashtags]
-    if (any(not tag or len(tag) > 100 or any(char in tag for char in "<>\r\n#") for tag in tags)
-            or len({tag.casefold() for tag in tags}) != len(tags)
-            or sum(len(tag) + (2 if " " in tag else 0) for tag in tags) + len(tags) - 1 > 500
-            or any(not re.fullmatch(r"#[\w]+", tag) or not any(c.isalnum() for c in tag) for tag in hashtags)
-            or len({tag.casefold() for tag in hashtags}) != len(hashtags)):
-        raise video_finder.FinderError("Gemini returned invalid tags or hashtags.")
-    if not any(tag.casefold() == "#shorts" for tag in hashtags):
-        hashtags.insert(0, "#Shorts")
+    tags = clean_tags(result.get("tags")) or clean_tags([theme, *clip_titles]) or ["Shorts"]
+    generated = clean_tags(result.get("hashtags"), hashtags=True)
+    hashtags = ["#Shorts"] + [tag for tag in generated if tag.casefold() != "#shorts"][:3]
     description = f"{description}\n\n{' '.join(hashtags)}"
     if len(description) > 5000:
         raise video_finder.FinderError("Gemini returned a description longer than YouTube's 5,000-character limit.")
     return {"title": title, "description": description, "tags": tags, "hashtags": hashtags}
 
 
-def make_short(theme):
+def make_short(theme, *, from_folder=None):
     theme = theme.strip()
     slug = re.sub(r"[^\w]+", "_", theme, flags=re.UNICODE).strip("_")[:100].rstrip("_")
     if not slug:
@@ -123,7 +137,7 @@ def make_short(theme):
     for key in ("ffmpeg", "ffprobe"):
         if not shutil.which(render_config[key]):
             raise yt_maker.MakerError(f"Executable not found: {render_config[key]}")
-    folder = tiktok_finder.find_and_download(
+    folder = from_folder if from_folder is not None else tiktok_finder.find_and_download(
         theme, finder_config, ffmpeg=render_config["ffmpeg"], ffprobe=render_config["ffprobe"],
     )
     clips, titles = load_finder_clips(folder, theme, count)
@@ -159,9 +173,10 @@ def make_short(theme):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Find TikTok clips and make a ranked video.")
     parser.add_argument("theme", help="Theme to search and show on the video.")
+    parser.add_argument("--from-folder", type=Path, help="Reuse a finder folder containing info.json and clips.")
     args = parser.parse_args(argv)
     try:
-        output = make_short(args.theme)
+        output = make_short(args.theme, from_folder=args.from_folder)
     except (video_finder.FinderError, yt_maker.MakerError, OSError, json.JSONDecodeError, EOFError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

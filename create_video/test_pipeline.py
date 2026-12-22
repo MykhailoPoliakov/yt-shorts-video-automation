@@ -94,9 +94,6 @@ class PipelineTests(unittest.TestCase):
         valid = {"title": "Title", "description": "Description", "tags": ["one"], "hashtags": ["#Shorts"]}
         invalid = [
             {"title": "x" * 101}, {"title": "<bad>"}, {"description": "x" * 5000},
-            {"tags": ["one", "ONE"]}, {"tags": ["x" * 101]},
-            {"tags": [f"tag{i}" + "a" * 50 for i in range(10)]},
-            {"hashtags": ["#bad tag"]}, {"hashtags": ["#Shorts", "#shorts"]},
         ]
         with patch.object(maker.video_finder, "get_api_key", return_value="key"):
             for change in invalid:
@@ -104,6 +101,25 @@ class PipelineTests(unittest.TestCase):
                         patch.object(maker.video_finder, "gemini_request", return_value={**valid, **change}):
                     with self.assertRaises(maker.video_finder.FinderError):
                         maker.generate_metadata("theme", ["Clip"], self.finder_config)
+
+    def test_repairs_tags_without_retrying_gemini(self):
+        response = {"title": "Title", "description": "Description",
+                    "tags": [" #Roblox", "ROBLOX", None, "x" * 101, "scary clips"],
+                    "hashtags": ["#bad tag", "#Shorts", "#shorts", "cats!", "#one", "#two"]}
+        with patch.object(maker.video_finder, "get_api_key", return_value="key"), \
+                patch.object(maker.video_finder, "gemini_request", return_value=response) as request:
+            data = maker.generate_metadata("theme", ["Clip"], self.finder_config)
+            request.assert_called_once()
+            self.assertEqual(data["tags"], ["Roblox", "scary clips"])
+            self.assertEqual(data["hashtags"], ["#Shorts", "#badtag", "#cats", "#one"])
+            response.update(tags=None, hashtags=[])
+            data = maker.generate_metadata("theme", ["Clip"], self.finder_config)
+            self.assertEqual(data["tags"], ["theme", "Clip"])
+            self.assertEqual(data["hashtags"], ["#Shorts"])
+
+    def test_tag_budget_counts_spaces_and_separators(self):
+        tags = [str(i) + " " + "x" * 96 for i in range(5)]
+        self.assertEqual(maker.clean_tags(tags + ["end"]), tags[:4] + ["end"])
 
     def test_metadata_failure_does_not_render_or_publish(self):
         self.configure(1)
@@ -202,6 +218,9 @@ class PipelineTests(unittest.TestCase):
 
     def test_five_finder_clips_render_40_second_mp4(self):
         self.configure(5)
+        # 19% of 256 rounds to an odd offset, just like a 1920px render.
+        self.render_config["height"] = 256
+        (self.root / "create_video" / "config.json").write_text(json.dumps(self.render_config), encoding="utf-8")
         folder, info = self.bundle(5)
         first = folder / info["videos"][0]["filename"]
         subprocess.run([
@@ -214,12 +233,13 @@ class PipelineTests(unittest.TestCase):
         for item in info["videos"][1:]:
             shutil.copyfile(first, folder / item["filename"])
         with patch.object(maker, "ROOT", self.root), \
-                patch.object(maker.tiktok_finder, "find_and_download", return_value=folder), \
+                patch.object(maker.tiktok_finder, "find_and_download") as finder, \
                 patch.object(maker, "generate_metadata", return_value={
                     "title": "Scary Clips", "description": "Clips.\n\n#Shorts",
                     "tags": ["scary"], "hashtags": ["#Shorts"],
                 }):
-            output = maker.make_short("Scary Roblox Clips")
+            output = maker.make_short("Scary Roblox Clips", from_folder=folder)
+            finder.assert_not_called()
         self.assertTrue(output.is_file())
         self.assertTrue(re.fullmatch(r"Scary_Roblox_Clips_[0-9a-f]{8}\.mp4", output.name))
         probe = subprocess.run([
@@ -230,7 +250,7 @@ class PipelineTests(unittest.TestCase):
         data = json.loads(probe.stdout)
         self.assertAlmostEqual(float(data["format"]["duration"]), 40, delta=0.5)
         video = next(stream for stream in data["streams"] if stream["codec_type"] == "video")
-        self.assertEqual((video["width"], video["height"]), (160, 240))
+        self.assertEqual((video["width"], video["height"]), (160, 256))
         self.assertTrue(any(stream["codec_type"] == "audio" for stream in data["streams"]))
 
 

@@ -370,7 +370,10 @@ def main(argv=None):
             raise FinderError("Theme must not be empty.")
         api_key = get_api_key()
         if not api_key:
-            raise FinderError("Set YOUTUBE_API_KEY in .env or the environment; see README.md.")
+            raise FinderError(
+                "YouTube search requires YOUTUBE_API_KEY in get_data/.env or the environment. "
+                "For TikTok search with only GEMINI_API_KEY, run tiktok_finder.py instead."
+            )
         gemini_key = get_api_key("GEMINI_API_KEY")
         if not gemini_key:
             raise FinderError("Set GEMINI_API_KEY in .env or the environment; see README.md.")

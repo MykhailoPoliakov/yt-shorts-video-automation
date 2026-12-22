@@ -9,6 +9,14 @@ py .\maker.py "Scary Roblox Clips"
 ```
 
 Or, from the repository root, run `py .\create_video\maker.py "Scary Roblox Clips"`.
+To reuse downloaded clips, run this from the repository root with the original
+theme and the folder containing info.json (replace the example ID). This skips
+TikTok search and clip review, but still generates fresh metadata with Gemini.
+
+```powershell
+py .\create_video\maker.py "Scary Roblox Clips" --from-folder .\get_data\output\tiktok-EXAMPLE
+```
+
 The result is saved in `output\Scary_Roblox_Clips_<random>\`:
 
 ```text
