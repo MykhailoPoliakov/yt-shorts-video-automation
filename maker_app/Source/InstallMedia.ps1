@@ -1,4 +1,4 @@
-# Windows x64. Download pinned tools into yt_uploading only, not into PATH.
+# Windows x64. Download pinned tools into maker_app only, not into PATH.
 $ErrorActionPreference = 'Stop'
 $root = Join-Path (Split-Path -Parent $PSScriptRoot) 'Tools'
 [void][IO.Directory]::CreateDirectory($root)

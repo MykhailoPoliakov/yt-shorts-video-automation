@@ -100,7 +100,6 @@
    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
     <Button Name="AccountsNav" Style="{StaticResource top}" ToolTip="YouTube channels" Content="Channels"/>
     <Button Name="SetupNav" Style="{StaticResource top}" Content="Settings"/>
-    <Button Name="Tray" Style="{StaticResource top}" Content="Minimize"/>
    </StackPanel>
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <Button Name="CreateNav" Style="{StaticResource top}" Content="Shorts"/>
@@ -153,6 +152,7 @@
  </StackPanel></Border>
 </StackPanel>
 <StackPanel Name="QueuePage" Visibility="Collapsed">
+ <StackPanel Name="GeneratedQueue"/>
  <StackPanel Name="EmptyQueue" Margin="0,65,0,0" HorizontalAlignment="Center">
   <TextBlock Text="No videos yet" Style="{StaticResource muted}" HorizontalAlignment="Center"/>
   <Button Name="StartNew" Style="{StaticResource link}" Content="Create a Short" Margin="0,10,0,0"/>
@@ -191,7 +191,6 @@
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
   <Border Background="#121212" Padding="3" CornerRadius="8" Margin="0,0,0,16">
    <StackPanel>
-   <Grid Margin="0,0,0,8"><ComboBox Name="ChannelPick"/><TextBlock Name="NoChannel" Text="No channel connected" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#AAB8C8"/></Grid>
    <UniformGrid Columns="2">
     <Button Name="CutTab" Content="Create" MinHeight="33"/>
     <Button Name="PostTab" Content="Review" MinHeight="33"/>
@@ -204,11 +203,15 @@
      <TextBlock Text="Generation" Style="{StaticResource toolLabel}"/>
      <TextBox Name="MakerTopic" ToolTip="Optional topic. Leave empty to choose a Roblox topic automatically."/>
      <TextBlock Text="Optional topic; leave blank for automatic selection" Style="{StaticResource mini}" Margin="0,5,0,8"/>
+     <TextBlock Text="Number of videos" Style="{StaticResource toolLabel}" Margin="0,4,0,7"/>
+     <TextBox Name="MakerCount" Text="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,10"/>
      <WrapPanel>
-      <Button Name="MakerStart" Content="Create Short" Style="{StaticResource primary}"/>
+      <Button Name="MakerStart" Content="Generate" Style="{StaticResource primary}"/>
       <Button Name="MakerStop" Content="Stop" Margin="8,0,0,0" Visibility="Collapsed"/>
      </WrapPanel>
-     <TextBox Name="MakerLog" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="110" Margin="0,10,0,14" VerticalContentAlignment="Top"/>
+     <Expander Name="MakerLogPanel" Header="Generation log" Visibility="Collapsed" Margin="0,12,0,14">
+      <TextBox Name="MakerLog" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="140" Margin="0,6,0,0" VerticalContentAlignment="Top"/>
+     </Expander>
      <Expander Name="ManualEditor" Header="Manual editor" Foreground="#D0D0D0" Visibility="Collapsed">
      <StackPanel>
      <DockPanel Name="SourceRow" Margin="0,0,0,14" Visibility="Collapsed">
@@ -263,6 +266,7 @@
      </Expander>
     </StackPanel>
     <StackPanel Name="PublishPanel" Visibility="Collapsed">
+     <Grid Margin="0,0,0,13"><ComboBox Name="ChannelPick"/><TextBlock Name="NoChannel" Text="No channel connected" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#AAB8C8"/></Grid>
      <Border Name="Fields">
       <StackPanel>
        <DockPanel Margin="0,0,0,6"><TextBlock Name="TitleCount" DockPanel.Dock="Right" Text="0 / 100" Style="{StaticResource mini}"/><TextBlock Text="Title" FontWeight="SemiBold"/></DockPanel>

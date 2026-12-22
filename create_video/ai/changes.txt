@@ -21,3 +21,7 @@ Reuse Gemini's clip review context to generate more relevant titles without revi
 Removed obsolete Kadr distribution assets and organized its historical plans separately from Maker source.
 Generate a thumbnail from the rendered video and show read-only generated metadata for review in Maker.
 Place the built Maker executable at the top of yt_uploading while retaining its source separately.
+Renamed yt_uploading to maker_app and updated current setup paths.
+Added sequential batch generation and a persistent queue of finished videos for review and upload.
+Added a monochrome Maker application icon and a dark native title bar.
+Removed the redundant in-app Minimize button.

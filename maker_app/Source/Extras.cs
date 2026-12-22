@@ -62,16 +62,7 @@ public partial class MainUI{
  }
  int Lead(){return (int)E<Slider>("Lead").Value;}
  void KeyStatus(){L("KeyStatus").Text=String.IsNullOrEmpty(data.TranslationKey)?"Translation not configured":"Key saved for this Windows user";}
- System.Windows.Forms.NotifyIcon tray;
  void InitExtra(){
-  On("Tray",()=>{
-   if(tray==null){
-    tray=new System.Windows.Forms.NotifyIcon{Icon=D.Icon.ExtractAssociatedIcon(System.Reflection.Assembly.GetExecutingAssembly().Location)??D.SystemIcons.Application,Text="Maker"};
-    tray.Click+=(s,e)=>{Win.Show();Win.Activate();tray.Visible=false;};
-    Win.Closed+=(s,e)=>{tray.Visible=false;tray.Dispose();};
-   }
-   tray.Visible=true;Win.Hide();
-  });
   On("CalendarNav",()=>Page("Calendar"));On("HistoryNav",()=>Page("History"));On("SetupNav",()=>Page("Setup"));
   On("Prev",()=>{month=month.AddMonths(-1);picked=month;CalendarView();});
   On("Next",()=>{month=month.AddMonths(1);picked=month;CalendarView();});

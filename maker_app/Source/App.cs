@@ -15,6 +15,8 @@ using System.Diagnostics;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Reflection;
+using System.Runtime.InteropServices;
+using System.Windows.Interop;
 using Microsoft.Win32;
 namespace Kadr {
 public partial class MainUI {
@@ -37,11 +39,33 @@ public partial class MainUI {
  bool Ask(string text,string label="Confirmation"){return MessageBox.Show(Win,text,label,MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;}
  static void Open(string link){Process.Start(new ProcessStartInfo(link){UseShellExecute=true});}
  void Save(){vault.Save(data);}
+ [DllImport("dwmapi.dll")]
+ static extern int DwmSetWindowAttribute(IntPtr hwnd,int attribute,ref int value,int size);
+ static void DarkTitleBar(Window window){
+  if(SystemParameters.HighContrast)return;
+  var handle=new WindowInteropHelper(window).Handle;
+  int dark=1,result=DwmSetWindowAttribute(handle,20,ref dark,sizeof(int));
+  if(result!=0)result=DwmSetWindowAttribute(handle,19,ref dark,sizeof(int));
+  if(result!=0)Trace.TraceWarning("Could not enable the dark title bar: 0x{0:X8}",result);
+  if(Environment.OSVersion.Version.Build>=22000){
+   int black=0,white=0xECECEC;
+   result=DwmSetWindowAttribute(handle,35,ref black,sizeof(int));
+   if(result!=0)Trace.TraceWarning("Could not set the title bar color: 0x{0:X8}",result);
+   result=DwmSetWindowAttribute(handle,36,ref white,sizeof(int));
+   if(result!=0)Trace.TraceWarning("Could not set the title text color: 0x{0:X8}",result);
+  }
+ }
  public MainUI(Vault v,Data d){
   vault=v;data=d;
   using(Stream s=Assembly.GetExecutingAssembly().GetManifestResourceStream("Main.xaml"))Root=(Grid)XamlReader.Load(s);
   var area=SystemParameters.WorkArea;
   Win=new Window{Title="Maker",Content=Root,Width=Math.Min(1000,area.Width),Height=Math.Min(750,area.Height),MinWidth=Math.Min(area.Width,830),MinHeight=Math.Min(600,area.Height),WindowStartupLocation=WindowStartupLocation.CenterScreen,Background=Ink("#080808")};
+  using(Stream icon=Assembly.GetExecutingAssembly().GetManifestResourceStream("Maker.ico")){
+   if(icon==null)throw new InvalidOperationException("The Maker application icon is missing.");
+   Win.Icon=BitmapDecoder.Create(icon,BitmapCreateOptions.PreservePixelFormat,BitmapCacheOption.OnLoad)
+    .Frames.OrderByDescending(frame=>frame.PixelWidth).First();
+  }
+  Win.SourceInitialized+=(s,e)=>DarkTitleBar(Win);
   if(area.Width<830)Root.LayoutTransform=new ScaleTransform((area.Width-25)/830,(area.Width-25)/830);
   Win.Closing+=(s,e)=>{
    if(makerProcess!=null&&!makerProcess.HasExited){
@@ -271,7 +295,8 @@ public partial class MainUI {
  }
  void RenderJobs(){
   var host=E<StackPanel>("Jobs");host.Children.Clear();
-  int count=data.Jobs.Count(x=>!x.Committed);L("QueueCount").Text=count==0?"":count.ToString();Show("EmptyQueue",page=="History"?count==data.Jobs.Count:count==0);
+  int generated=RenderGeneratedQueue();
+  int count=data.Jobs.Count(x=>!x.Committed);L("QueueCount").Text=count==0?"":count.ToString();Show("EmptyQueue",page=="History"?count==data.Jobs.Count:count==0&&generated==0);
   if(page=="Calendar")CalendarView();
   if(E<StackPanel>("QueuePage").Visibility!=Visibility.Visible)return;
   foreach(var j in data.Jobs.Where(x=>x.Committed==(page=="History")).OrderBy(x=>x.Key==activeId?0:x.Committed?2:1).ThenBy(x=>x.Mode==0?x.When:"")){
@@ -360,12 +385,13 @@ public class Start {
    try{
     try{locked=mutex.WaitOne(0);}catch(AbandonedMutexException){locked=true;}
     if(!locked){MessageBox.Show("Maker is already open.");return 1;}
-    var app=new Application();
+    var app=new Application{ShutdownMode=ShutdownMode.OnMainWindowClose};
 #if TEST
     if(args.Length>0&&args[0]=="--test"){Tests.Run();return 0;}
 #endif
     var vault=new Vault(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"KadrPublisher"));
     var ui=new MainUI(vault,vault.Load());
+    app.MainWindow=ui.Win;
     SynchronizationContext.SetSynchronizationContext(new DispatcherSynchronizationContext(ui.Win.Dispatcher));
     app.DispatcherUnhandledException+=(s,e)=>{ui.Notice(Util.Friendly(e.Exception),true);e.Handled=true;};
     return app.Run(ui.Win);

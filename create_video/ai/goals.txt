@@ -11,3 +11,4 @@ Find TikTok videos in a dedicated browser; allow the user to sign in or verify w
 Provide a minimal terminal-style Maker interface for generation and reviewed publication.
 Use clip review context to create an interesting title that matches the footage.
 Extract a video-frame thumbnail locally and require confirmation before upload.
+Generate multiple videos sequentially and retain completed videos in a persistent review queue.

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Linq;
@@ -7,9 +8,22 @@ using System.Threading.Tasks;
 using System.Windows;
 
 namespace Kadr {
+internal sealed class GeneratedBundle {
+ internal string Folder,Video,Title,Error;
+}
 public partial class MainUI {
  Process makerProcess;
  bool makerStopping, generatedReady;
+#if TEST
+ string testProjectRoot;
+#endif
+
+ string MakerRoot(){
+#if TEST
+  if(testProjectRoot!=null)return testProjectRoot;
+#endif
+  return ProjectRoot();
+ }
 
  static string QuoteArg(string value){
   var result=new StringBuilder("\"");int slashes=0;
@@ -30,6 +44,10 @@ public partial class MainUI {
   }
   throw new Exception("Could not find the create_video and get_data project folders.");
  }
+ static string MakerArguments(string root,string topic,int count){
+  return "-u -X utf8 "+QuoteArg(Path.Combine(root,"create_video","maker.py"))+" "+
+   (topic==""?"--auto":QuoteArg(topic))+" -b -c "+count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+ }
  void InitMaker(){
   On("MakerStart",StartMaker);
   On("MakerStop",StopMaker);
@@ -41,6 +59,7 @@ public partial class MainUI {
    log.AppendText(text+Environment.NewLine);
    if(log.Text.Length>12000)log.Text=log.Text.Substring(log.Text.Length-10000);
    log.ScrollToEnd();
+   if(text.TrimStart().StartsWith("Saved: ",StringComparison.Ordinal)&&page=="Queue")RenderJobs();
   }));
  }
  void StopMaker(){
@@ -54,52 +73,91 @@ public partial class MainUI {
   }
  }
  async void StartMaker(){
-  if(makerProcess!=null||media!=null||revise!=null){Notice("Finish the current operation first.",true);return;}
-  if((videoFile!=null||T("Title").Text!=""||T("Desc").Text!=""||T("Tags").Text!="")&&
-     !Ask("Replace the current video and metadata after generation?"))return;
-  string originalVideo=videoFile,originalTitle=T("Title").Text,originalDesc=T("Desc").Text,originalTags=T("Tags").Text;
-  string root=null,temp=null;
+  if(makerProcess!=null){Notice("A generation batch is already running.",true);return;}
+  int count;
+  if(!Int32.TryParse(T("MakerCount").Text.Trim(),out count)||count<1){
+   Notice("Enter a positive number of videos.",true);return;
+  }
   try{
-   root=ProjectRoot();
+   string root=MakerRoot();
    string python=Path.Combine(root,"create_video",".venv","Scripts","python.exe");
    if(!File.Exists(python))throw new Exception("Python environment not found. Follow the setup instructions in the README.");
-   temp=Path.Combine(Path.GetTempPath(),"maker-"+Guid.NewGuid().ToString("N"));
-   Directory.CreateDirectory(temp);
-   string result=Path.Combine(temp,"result.json"),topic=T("MakerTopic").Text.Trim();
-   string args="-u -X utf8 "+QuoteArg(Path.Combine(root,"create_video","maker.py"))+" "+
-    (topic==""?"--auto":QuoteArg(topic))+" -b --result-file "+QuoteArg(result);
+   string topic=T("MakerTopic").Text.Trim();
+   string args=MakerArguments(root,topic,count);
    var process=new Process{StartInfo=new ProcessStartInfo(python,args){
     WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
     RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}};
    process.StartInfo.EnvironmentVariables["PYTHONUNBUFFERED"]="1";
    process.OutputDataReceived+=(s,e)=>MakerLine(e.Data);
    process.ErrorDataReceived+=(s,e)=>MakerLine(e.Data);
-   T("MakerLog").Clear();makerStopping=false;
+   T("MakerLog").Clear();Show("MakerLogPanel",true);
+   E<System.Windows.Controls.Expander>("MakerLogPanel").IsExpanded=true;makerStopping=false;
    if(!process.Start())throw new Exception("Could not start generation.");
    makerProcess=process;B("MakerStart").IsEnabled=false;Show("MakerStop",true);
    process.BeginOutputReadLine();process.BeginErrorReadLine();
    await Task.Run(()=>process.WaitForExit());
-   if(makerStopping){Notice("Generation stopped.");return;}
-   if(process.ExitCode!=0||!File.Exists(result))throw new Exception("Generation failed. See the log for details.");
-   string video=Util.Str(Util.Parse(File.ReadAllText(result,Encoding.UTF8)),"video_file");
-   if(page!="New"||revise!=null||media!=null||videoFile!=originalVideo||
-      T("Title").Text!=originalTitle||T("Desc").Text!=originalDesc||T("Tags").Text!=originalTags){
-    Notice("Video saved, but the form changed. Open the file from: "+video);
-    return;
-   }
-   ImportGenerated(root,video);
-   Notice("Video ready. Review the video, reuse rights and publication settings.");
+   if(makerStopping){Notice("Generation stopped. Completed videos remain in the queue.");return;}
+   if(process.ExitCode!=0)throw new Exception("Batch did not finish. Check the log; completed videos remain in the queue.");
+   Notice("Generation complete. Review the videos in the queue.");
   }catch(Exception e){Notice(Util.Friendly(e),true);}
   finally{
    if(makerProcess!=null){makerProcess.Dispose();makerProcess=null;}
    B("MakerStart").IsEnabled=true;Show("MakerStop",false);
-   if(temp!=null&&Directory.Exists(temp)){
-    string result=Path.Combine(temp,"result.json");
-    try{if(File.Exists(result))File.Delete(result);Directory.Delete(temp);}
-    catch(IOException e){Notice("Could not remove temporary file: "+e.Message,true);}
-    catch(UnauthorizedAccessException e){Notice("Could not remove temporary file: "+e.Message,true);}
-   }
+   if(page=="Queue")RenderJobs();
   }
+ }
+ static List<GeneratedBundle> ReadGeneratedBundles(string output){
+  var results=new List<GeneratedBundle>();
+  if(!Directory.Exists(output))return results;
+  foreach(string folder in Directory.GetDirectories(output)
+   .Where(p=>!Path.GetFileName(p).StartsWith(".",StringComparison.Ordinal))
+   .OrderByDescending(p=>File.GetLastWriteTimeUtc(Path.Combine(p,"metadata.json")))){
+   string metadataPath=Path.Combine(folder,"metadata.json");
+   if(!File.Exists(metadataPath))continue;
+   var item=new GeneratedBundle{Folder=folder};
+   try{
+    var metadata=Util.Parse(File.ReadAllText(metadataPath,Encoding.UTF8));
+    item.Title=Util.Str(metadata,"title");string filename=Util.Str(metadata,"video_file");
+    if(String.IsNullOrWhiteSpace(item.Title)||String.IsNullOrWhiteSpace(filename)||
+       filename!=Path.GetFileName(filename)||filename.IndexOfAny(new[]{'/','\\'})>=0||
+       !String.Equals(Path.GetExtension(filename),".mp4",StringComparison.OrdinalIgnoreCase))
+     throw new InvalidDataException("Invalid title or video filename.");
+    item.Video=Path.Combine(folder,filename);
+    if(!File.Exists(item.Video))throw new InvalidDataException("Video file is missing.");
+   }catch(IOException error){item.Error=error.Message;}
+   catch(UnauthorizedAccessException error){item.Error=error.Message;}
+   catch(ArgumentException error){item.Error=error.Message;}
+   catch(InvalidOperationException error){item.Error=error.Message;}
+   catch(InvalidCastException error){item.Error=error.Message;}
+   results.Add(item);
+  }
+  return results;
+ }
+ int RenderGeneratedQueue(){
+  var host=E<System.Windows.Controls.StackPanel>("GeneratedQueue");host.Children.Clear();
+  if(page!="Queue")return 0;
+  string root=MakerRoot();
+  var bundles=ReadGeneratedBundles(Path.Combine(root,"create_video","output"));
+  if(bundles.Count==0)return 0;
+  Text(host,"GENERATED VIDEOS",14,"#D0D0D0",true);
+  foreach(var bundle in bundles){
+   var current=bundle;
+   System.Windows.Controls.StackPanel box;Card(host,out box);
+   Text(box,String.IsNullOrEmpty(current.Title)?Path.GetFileName(current.Folder):current.Title,17,"#FAFAFA",true);
+   if(current.Error!=null)Text(box,"Cannot open bundle: "+current.Error,13,"#FF6583");
+   else{
+    var jobs=data.Jobs.Where(j=>String.Equals(j.SourceFile??j.File,current.Video,StringComparison.OrdinalIgnoreCase)).ToList();
+    Text(box,jobs.Count==0?"Ready for review":String.Join(" · ",jobs.Select(j=>NameOf(j)+": "+Util.DisplayState(j.State))),13);
+   }
+   var row=new System.Windows.Controls.WrapPanel();box.Children.Add(row);
+   if(current.Error==null)Btn(row,"Review & upload",()=>{
+    if(revise!=null||media!=null)throw new Exception("Finish the current edit or media operation first.");
+    ImportGenerated(root,current.Video);Page("New");
+   },true);
+   Btn(row,"Open folder",()=>Open(current.Folder));
+  }
+  if(data.Jobs.Any(j=>!j.Committed))Text(host,"UPLOAD JOBS",14,"#D0D0D0",true);
+  return bundles.Count;
  }
  void ImportGenerated(string root,string path){
   string output=Path.GetFullPath(Path.Combine(root,"create_video","output"))+Path.DirectorySeparatorChar;

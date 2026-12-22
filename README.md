@@ -7,7 +7,7 @@ Windows Maker application or the command line.
 | --- | --- |
 | [get_data](get_data/README.md) | Search TikTok, review clips with Gemini, and download them |
 | [create_video](create_video/README.md) | Run the combined maker or render local clips |
-| [yt_uploading](yt_uploading/README.md) | Generate, review and upload videos with Maker |
+| [maker_app](maker_app/README.md) | Generate, review and upload videos with Maker |
 
 ## Quick start
 
@@ -39,11 +39,10 @@ If upgrading from the previous folder layout, restart terminals to pick up the
 updated FFmpeg PATH. In VS Code, select `create_video\.venv\Scripts\python.exe`
 as the Python interpreter if the old interpreter is still selected.
 
-To use the desktop interface, build and run `yt_uploading\Maker.exe`
-as described in [Maker setup](yt_uploading/README.md). Enter a topic or leave
-it blank for an automatically chosen Roblox topic. Maker imports the finished
-video and metadata into the publication form; it never uploads without your
-confirmation.
+To use the desktop interface, build and run `maker_app\Maker.exe`
+as described in [Maker setup](maker_app/README.md). Generate one or more
+videos, then open a finished video from the queue to review and publish it.
+Maker never uploads without your confirmation.
 
 The command-line maker does **not** upload automatically. The
 finder selects 8–20-second videos until five clips reach at least 60 seconds;

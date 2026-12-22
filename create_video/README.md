@@ -62,8 +62,8 @@ and thumbnail filename. The thumbnail is extracted locally from the rendered vid
 Gemini receives the theme, clip labels, short review context and recent titles, headings and themes
 to generate this metadata; it may incur an additional API
 charge. Review the metadata and video, obtain reuse permission, and select the
-audience and visibility yourself before publishing. Maker imports the video,
-thumbnail and metadata when generation is started in its interface.
+audience and visibility yourself before publishing. Maker lists finished videos
+in its queue; selecting one imports its video, thumbnail and metadata for review.
 
 The finder stores its source clips separately in `get_data\output`. It selects
 8–20-second videos and generates one- or two-word titles. It searches until

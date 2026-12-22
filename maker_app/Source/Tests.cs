@@ -18,6 +18,8 @@ public partial class MainUI {
  public void MakerImportTest(){
   string root=Path.Combine(Path.GetFullPath("testing"),"maker-"+Guid.NewGuid().ToString("N"));
   string dir=Path.Combine(root,"create_video","output","sample"),path=Path.Combine(dir,"sample.mp4");
+  string broken=Path.Combine(root,"create_video","output","broken");
+  string partial=Path.Combine(root,"create_video","output",".short-incomplete");
   Directory.CreateDirectory(dir);
   try{
    File.WriteAllBytes(path,new byte[]{1,2,3});
@@ -25,7 +27,21 @@ public partial class MainUI {
    File.WriteAllText(Path.Combine(dir,"metadata.json"),Util.Json(new {
     video_file="sample.mp4",thumbnail_file="thumbnail.png",title="Crazy Roblox Escape",description="A surprising escape.",tags=new[]{"Roblox","escape"}
    }),Encoding.UTF8);
-   Page("New");ImportGenerated(root,path);
+   Directory.CreateDirectory(broken);File.WriteAllText(Path.Combine(broken,"metadata.json"),"not json");
+   Directory.CreateDirectory(partial);File.WriteAllText(Path.Combine(partial,"metadata.json"),"not json");
+   var bundles=ReadGeneratedBundles(Path.Combine(root,"create_video","output"));
+   Tests.Must(bundles.Count==2&&bundles.Any(x=>x.Video==path&&x.Error==null)&&
+    bundles.Any(x=>x.Folder==broken&&x.Error!=null),"persistent queue ignores partial and reports invalid bundles");
+   string args=MakerArguments(root,"",3);
+   Tests.Must(args.Contains("--auto -b -c 3")&&MakerArguments(root,"Scary Roblox",2).Contains("\"Scary Roblox\" -b -c 2"),
+    "sequential batch arguments");
+   T("MakerCount").Text="0";StartMaker();
+   Tests.Must(makerProcess==null&&E<Border>("Notice").Visibility==Visibility.Visible,"invalid batch count");
+   T("MakerCount").Text="1";testProjectRoot=root;Page("Queue");
+   var cards=E<StackPanel>("GeneratedQueue").Children.OfType<Border>().Select(b=>(StackPanel)b.Child);
+   var card=cards.First(b=>b.Children.OfType<TextBlock>().Any(t=>t.Text=="Crazy Roblox Escape"));
+   card.Children.OfType<WrapPanel>().First().Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   Tests.Must(page=="New"&&generatedReady,"queue opens video for review");
    Tests.Must(UploadFile()==path&&T("Title").Text=="Crazy Roblox Escape"&&
     T("Desc").Text=="A surprising escape."&&T("Tags").Text=="Roblox, escape"&&
     thumbFile==Path.Combine(dir,"thumbnail.png")&&posting,"generated bundle import");
@@ -42,7 +58,10 @@ public partial class MainUI {
    ResetStudio();T("VideoPath").Clear();T("Title").Clear();T("Desc").Clear();T("Tags").Clear();Stage(false);
    Console.WriteLine("PASS generated bundle import and stale file protection");
   }finally{
+   testProjectRoot=null;
    File.Delete(path);File.Delete(Path.Combine(dir,"metadata.json"));File.Delete(Path.Combine(dir,"thumbnail.png"));
+   File.Delete(Path.Combine(broken,"metadata.json"));Directory.Delete(broken);
+   File.Delete(Path.Combine(partial,"metadata.json"));Directory.Delete(partial);
    Directory.Delete(dir);Directory.Delete(Path.Combine(root,"create_video","output"));
    Directory.Delete(Path.Combine(root,"create_video"));Directory.Delete(root);
   }
