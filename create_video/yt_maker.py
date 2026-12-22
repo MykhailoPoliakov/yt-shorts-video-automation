@@ -11,20 +11,30 @@ from pathlib import Path
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont #type: ignore
 
+if __package__:
+    from . import rank_styles
+else:  # Standalone script and installed yt-maker entry point.
+    import rank_styles
+
 
 ROOT = Path(__file__).resolve().parent
 EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
+TEXT_STYLES = ("classic", "podium", "rush")
 
 
 class MakerError(Exception):
     pass
 
 
-def load_config(path):
+def load_config(path, *, text_style=None):
     with path.open(encoding="utf-8") as file:
         config = json.load(file)
     if not isinstance(config, dict):
         raise MakerError("The configuration must be a JSON object.")
+    if text_style is not None:
+        config["text_style"] = text_style
+    if config.get("text_style", "classic") not in TEXT_STYLES:
+        raise MakerError(f"text_style must be one of: {', '.join(TEXT_STYLES)}.")
     for key in ("clip_count", "width", "height", "fps"):
         if type(config.get(key)) is not int:
             raise MakerError(f"{key} must be an integer.")
@@ -109,6 +119,14 @@ def wrap_title(draw, text, font, max_width):
 def make_overlay(config, clips, playing, destination, clip_names=None):
     width, height = config["width"], config["height"]
     header = header_height(height)
+    if config.get("text_style", "classic") != "classic":
+        names = clip_names if clip_names is not None else [clip_name(clip) for clip in clips]
+        try:
+            overlay = rank_styles.draw_overlay(config, header, names, playing)
+        except (OSError, ValueError) as error:
+            raise MakerError(f"Could not draw {config['text_style']} text: {error}") from error
+        overlay.save(destination)
+        return
     image = Image.new("RGBA", (width, height))
     draw = ImageDraw.Draw(image)
     draw.rectangle((0, 0, width, header), fill="black")
@@ -254,10 +272,11 @@ def make_video(config, *, clips=None, clip_names=None, output=None):
 def main():
     parser = argparse.ArgumentParser(description="Make a ranked video from local clips.")
     parser.add_argument("caption", nargs="?", help="Override the title in config.json.")
+    parser.add_argument("--text-style", choices=TEXT_STYLES, help="Override the heading and ranking style.")
     parser.add_argument("--config", type=Path, default=ROOT / "config.json", help="Path to a JSON configuration.")
     args = parser.parse_args()
     try:
-        config = load_config(args.config)
+        config = load_config(args.config, text_style=args.text_style)
         if args.caption is not None:
             if not args.caption.strip():
                 raise MakerError("The title cannot be empty.")

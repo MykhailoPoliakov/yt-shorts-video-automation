@@ -72,6 +72,61 @@ class MakerTests(unittest.TestCase):
         self.assertIn("Hallway", rendered_text)
         self.assertIn("Monster", rendered_text)
 
+    def test_text_style_defaults_to_classic_and_can_be_overridden(self):
+        path = self.root / "config.json"
+        self.config.pop("text_style", None)
+        path.write_text(json.dumps(self.config), encoding="utf-8")
+        legacy = yt_maker.load_config(path)
+        classic = yt_maker.load_config(path, text_style="classic")
+        clips = [Path("1-One.mp4"), Path("2-Two.mp4")]
+        for config, name in ((legacy, "legacy"), (classic, "classic")):
+            yt_maker.make_overlay(config, clips, 1, self.root / f"{name}.png")
+        self.assertEqual((self.root / "legacy.png").read_bytes(), (self.root / "classic.png").read_bytes())
+        path.write_text(json.dumps(dict(self.config, text_style="podium")), encoding="utf-8")
+        self.assertEqual(yt_maker.load_config(path, text_style="rush")["text_style"], "rush")
+        self.assertEqual(yt_maker.load_config(path)["text_style"], "podium")
+        path.write_text(json.dumps(dict(self.config, text_style="unknown")), encoding="utf-8")
+        with self.assertRaisesRegex(yt_maker.MakerError, "text_style"):
+            yt_maker.load_config(path)
+
+    def test_text_styles_reveal_only_played_clips_and_respect_hidden_names(self):
+        clips = [Path("1-One.mp4"), Path("2-Two.mp4")]
+        output = self.root / "overlay.png"
+
+        def overlay(playing, names=None):
+            yt_maker.make_overlay(self.config, clips, playing, output, names)
+            with yt_maker.Image.open(output) as image:
+                self.assertEqual(image.size, (320, 568))
+                self.assertEqual(image.getpixel((310, 300))[3], 0)
+                return image.tobytes()
+
+        styles = set()
+        for style in yt_maker.TEXT_STYLES:
+            with self.subTest(style=style):
+                self.config.update(text_style=style, show_clip_names=True)
+                first = overlay(0)
+                styles.add(first)
+                self.assertEqual(first, overlay(0, ["One", "Still hidden"]))
+                self.assertNotEqual(first, overlay(0, ["Changed", "Two"]))
+                self.assertNotEqual(overlay(1), overlay(1, ["One", "New winner"]))
+                self.assertNotEqual(overlay(1), overlay(1, ["Old label", "Two"]))
+                self.config["show_clip_names"] = False
+                self.assertEqual(overlay(1), overlay(1, ["Other", "Names"]))
+                if style != "classic":
+                    self.assertNotEqual(overlay(0), overlay(1))  # current rank still advances
+        self.assertEqual(len(styles), len(yt_maker.TEXT_STYLES))
+
+    def test_new_styles_fit_ten_places_and_long_labels(self):
+        clips = [Path(f"{i}.mp4") for i in range(10)]
+        for style in ("podium", "rush"):
+            with self.subTest(style=style):
+                self.config.update(text_style=style, clip_count=10, width=128, height=240)
+                path = self.root / "ten.png"
+                yt_maker.make_overlay(self.config, clips, 9, path, ["Long label " * 12] * 10)
+                with yt_maker.Image.open(path) as image:
+                    ranks = image.getchannel("A").crop((0, 60, 128, 200))
+                    self.assertLess(ranks.getbbox()[2], 110)
+
     def test_renders_order_audio_dimensions_and_duration(self):
         first = self.root / "content" / "01-First.mp4"
         second = self.root / "content" / "02-Second.mp4"

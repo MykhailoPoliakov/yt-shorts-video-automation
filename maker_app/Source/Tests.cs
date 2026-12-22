@@ -35,6 +35,16 @@ public partial class MainUI {
    string args=MakerArguments(root,"",3);
    Tests.Must(args.Contains("--auto -b -c 3")&&MakerArguments(root,"Scary Roblox",2).Contains("\"Scary Roblox\" -b -c 2"),
     "sequential batch arguments");
+   var styles=E<ListBox>("MakerTextStyle");
+   Tests.Must((string)styles.SelectedValue=="classic"&&args.EndsWith("--text-style classic"),"classic is the default");
+   foreach(string id in new[]{"podium","rush","classic"}){
+    styles.SelectedValue=id;
+    Capture("style-"+id,980,710);
+    var selected=(TextStyleChoice)styles.SelectedItem;
+    Tests.Must(selected!=null&&selected.Id==id&&selected.Heading.PixelWidth>0&&
+     E<Image>("StylePreview").Source==selected.Preview&&MakerArguments(root,"Roblox",2).EndsWith("--text-style "+id),
+     "text style preview and batch argument: "+id);
+   }
    T("MakerCount").Text="0";StartMaker();
    Tests.Must(makerProcess==null&&E<Border>("Notice").Visibility==Visibility.Visible,"invalid batch count");
    T("MakerCount").Text="1";testProjectRoot=root;Page("Queue");
@@ -42,6 +52,11 @@ public partial class MainUI {
    var card=cards.First(b=>b.Children.OfType<TextBlock>().Any(t=>t.Text=="Crazy Roblox Escape"));
    card.Children.OfType<WrapPanel>().First().Children.OfType<Button>().First().RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
    Tests.Must(page=="New"&&generatedReady,"queue opens video for review");
+   var frame=E<Image>("Frame").Source;
+   styles.SelectedValue="rush";
+   Tests.Must(E<Grid>("DropPrompt").Visibility==Visibility.Collapsed&&E<Image>("Frame").Source==frame,
+    "style does not replace an imported video");
+   styles.SelectedValue="classic";
    Tests.Must(UploadFile()==path&&T("Title").Text=="Crazy Roblox Escape"&&
     T("Desc").Text=="A surprising escape."&&T("Tags").Text=="Roblox, escape"&&
     thumbFile==Path.Combine(dir,"thumbnail.png")&&posting,"generated bundle import");

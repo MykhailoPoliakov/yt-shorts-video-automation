@@ -5,6 +5,7 @@
   "height": 1920,
   "fps": 30,
   "fit": "contain",
+  "text_style": "classic",
   "show_clip_names": true,
   "ffmpeg": "ffmpeg",
   "ffprobe": "ffprobe",

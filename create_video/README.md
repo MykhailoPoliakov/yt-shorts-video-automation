@@ -24,6 +24,8 @@ From the repository root, use the project's Python:
 - `-b` opens a visible browser. Otherwise search starts in the background and
   opens a window when a login or verification challenge is detected.
 - `-v` shows detailed search, download and rendering logs.
+- `--text-style classic|podium|rush` overrides the on-screen text style for the
+  whole batch. The same option works with `yt-maker` for local clips.
 
 Each video uses its own search and Gemini budget. If a topic runs out of
 eligible clips, the batch continues. Auto mode tries one round of replacement
@@ -114,6 +116,10 @@ unique names in `output` and existing renders are not overwritten.
 Edit `config.json`:
 
 - `caption`: title shown at the top. It is not speech transcription.
+- `text_style`: `classic` (default) keeps the original title and colored numbers;
+  `podium` adds a blue two-line heading, medals and a highlighted current label;
+  `rush` uses slanted type, a yellow rank counter and a progress strip.
+  The styles change only the overlay, not the footage, audio or YouTube metadata.
 - `clip_count`: number of clips and ranks (1–10).
 - `width`, `height`, `fps`: output resolution and frame rate. Dimensions must
   be even. Portrait sizes are recommended.
@@ -125,7 +131,9 @@ Edit `config.json`:
 - `video_codec`: FFmpeg H.264 encoder, normally `libx264`.
 - `theme.font`: font name or path accessible to Pillow; the default is Arial
   Bold on Windows. Set this to a bold TrueType/OpenType font if unavailable.
-- `theme.title_colors` and `theme.rank_colors`: lists of hex RGB colors.
+- `theme.title_colors` and `theme.rank_colors`: lists of hex RGB colors for Classic.
+  Podium and Rush use their own palettes and Windows fonts, falling back to
+  `theme.font` if a font is unavailable.
 
 The combined command takes `clip_count` from `get_data\config.json` and uses
 a short English heading based on the chosen clips for the caption. Other video settings come from this

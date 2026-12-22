@@ -168,12 +168,24 @@
    <Border Width="306" Height="544" Name="FileDrop" AllowDrop="False" CornerRadius="10" Background="#080808" BorderBrush="#34353C" BorderThickness="1">
     <Grid ClipToBounds="True">
      <Image Name="Frame" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
-     <Grid Name="DropPrompt" Margin="18">
-      <Path Stroke="#454650" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 0,19 L 0,0 19,0 M 249,0 L 268,0 268,19 M 0,487 L 0,506 19,506 M 249,506 L 268,506 268,487"/>
-      <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-       <Button Name="PickFile" Content="Select video" Visibility="Collapsed"/>
-       <TextBlock Text="Your video will appear here" Style="{StaticResource mini}" HorizontalAlignment="Center" Margin="0,9,0,0"/>
-      </StackPanel>
+     <Grid Name="DropPrompt">
+      <Grid Margin="18">
+       <Path Stroke="#454650" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 0,19 L 0,0 19,0 M 249,0 L 268,0 268,19 M 0,487 L 0,506 19,506 M 249,506 L 268,506 268,487"/>
+       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Button Name="PickFile" Content="Select video" Visibility="Collapsed"/>
+        <TextBlock Text="Your video will appear here" Style="{StaticResource mini}" HorizontalAlignment="Center" Margin="0,9,0,0"/>
+       </StackPanel>
+      </Grid>
+      <Grid Visibility="{Binding ElementName=StudioPanel,Path=Visibility}" IsHitTestVisible="False">
+       <Grid.Clip><RectangleGeometry Rect="0,0,304,542" RadiusX="9" RadiusY="9"/></Grid.Clip>
+       <Grid.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+         <GradientStop Color="#1C2029" Offset="0"/><GradientStop Color="#383E4C" Offset=".5"/><GradientStop Color="#16181E" Offset="1"/>
+        </LinearGradientBrush>
+       </Grid.Background>
+       <Image Name="StylePreview" Source="{Binding ElementName=MakerTextStyle,Path=SelectedItem.Preview}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <TextBlock Text="Style preview" Foreground="#C3C4CF" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20"/>
+      </Grid>
      </Grid>
      <Button Name="ApplyClip" Visibility="Collapsed" Content="Refresh preview" HorizontalAlignment="Center" VerticalAlignment="Center"/>
      <Button Name="PreviewMovie" Visibility="Collapsed" Background="#C0101116" Padding="13" MinWidth="52" MinHeight="52" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Play completed MP4" AutomationProperties.Name="Watch Short">
@@ -205,6 +217,42 @@
      <TextBlock Text="Optional topic; leave blank for automatic selection" Style="{StaticResource mini}" Margin="0,5,0,8"/>
      <TextBlock Text="Number of videos" Style="{StaticResource toolLabel}" Margin="0,4,0,7"/>
      <TextBox Name="MakerCount" Text="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+     <TextBlock Text="Text style" Style="{StaticResource toolLabel}" Margin="0,4,0,7"/>
+     <ListBox Name="MakerTextStyle" SelectedValuePath="Id" AutomationProperties.Name="Video text style"
+              Background="Transparent" BorderThickness="0" Padding="0" Margin="-4,0,-4,16"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemContainerStyle>
+       <Style TargetType="ListBoxItem">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        <Setter Property="Template"><Setter.Value>
+         <ControlTemplate TargetType="ListBoxItem">
+          <Border Name="Tile" CornerRadius="7" Background="#181818" BorderBrush="#36373F" BorderThickness="1" Margin="4,0" Padding="5">
+           <StackPanel>
+            <Image Source="{Binding Heading}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,3">
+             <Ellipse Name="Mark" Width="9" Height="9" Stroke="#777885" Margin="0,0,7,0"/>
+             <TextBlock Name="Label" Text="{Binding Title}" Foreground="#BFC0CA" FontSize="13"/>
+            </StackPanel>
+           </StackPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#90919B"/></Trigger>
+           <Trigger Property="IsSelected" Value="True">
+            <Setter TargetName="Tile" Property="BorderBrush" Value="#ECECF0"/>
+            <Setter TargetName="Tile" Property="Background" Value="#27272C"/>
+            <Setter TargetName="Label" Property="Foreground" Value="White"/>
+            <Setter TargetName="Mark" Property="Stroke" Value="White"/>
+            <Setter TargetName="Mark" Property="Fill" Value="White"/>
+           </Trigger>
+           <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Tile" Property="Opacity" Value=".6"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Setter.Value></Setter>
+       </Style>
+      </ListBox.ItemContainerStyle>
+     </ListBox>
      <WrapPanel>
       <Button Name="MakerStart" Content="Generate" Style="{StaticResource primary}"/>
       <Button Name="MakerStop" Content="Stop" Margin="8,0,0,0" Visibility="Collapsed"/>

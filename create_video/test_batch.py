@@ -101,6 +101,11 @@ class BatchTests(unittest.TestCase):
         self.assertEqual([call.args[0] for call in make.call_args_list], ["Same prompt"] * 2)
         self.assertIn("Completed: 1/2", self.out.getvalue())
 
+    def test_text_style_applies_to_the_entire_batch(self):
+        with patch.object(maker, "make_short", return_value=Path("result.mp4")) as make:
+            self.assertEqual(maker.main(["theme", "-c", "2", "--text-style", "podium"]), 0)
+        self.assertEqual([call.kwargs["text_style"] for call in make.call_args_list], ["podium", "podium"])
+
     def test_replacements_require_confirmation_and_are_bounded(self):
         self.request.side_effect = [{"topics": ["Fast jumps"]}, {"topics": ["Lucky falls"]}]
         with patch("builtins.input", side_effect=["y", "n"]) as confirm, \
@@ -111,7 +116,8 @@ class BatchTests(unittest.TestCase):
 
     def test_bad_arguments_do_not_start_search(self):
         with patch.object(maker, "make_short") as make:
-            for args in ([], ["--auto", "-c", "0"], ["theme", "--from-folder", "clips", "-c", "2"],
+            for args in ([], ["--auto", "-c", "0"], ["--auto", "--text-style", "unknown"],
+                         ["theme", "--from-folder", "clips", "-c", "2"],
                          ["--auto", "--from-folder", "clips"]):
                 with self.subTest(args=args), self.assertRaises(SystemExit):
                     maker.main(args)

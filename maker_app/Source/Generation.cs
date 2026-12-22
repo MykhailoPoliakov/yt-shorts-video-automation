@@ -6,8 +6,20 @@ using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Media.Imaging;
 
 namespace Kadr {
+internal sealed class TextStyleChoice : Choice {
+ public BitmapSource Preview {get;private set;}
+ public BitmapSource Heading {get;private set;}
+ public TextStyleChoice(string id,string title):base(id,title){
+  using(var stream=typeof(TextStyleChoice).Assembly.GetManifestResourceStream(id+".png")){
+   Preview=BitmapFrame.Create(stream,BitmapCreateOptions.None,BitmapCacheOption.OnLoad);
+  }
+  Heading=new CroppedBitmap(Preview,new Int32Rect(0,0,Preview.PixelWidth,(int)Math.Round(Preview.PixelHeight*0.19)));
+ }
+}
 internal sealed class GeneratedBundle {
  internal string Folder,Video,Title,Error;
 }
@@ -44,11 +56,18 @@ public partial class MainUI {
   }
   throw new Exception("Could not find the create_video and get_data project folders.");
  }
- static string MakerArguments(string root,string topic,int count){
+ string MakerArguments(string root,string topic,int count){
+  string style=(string)E<ListBox>("MakerTextStyle").SelectedValue;
   return "-u -X utf8 "+QuoteArg(Path.Combine(root,"create_video","maker.py"))+" "+
-   (topic==""?"--auto":QuoteArg(topic))+" -b -c "+count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+   (topic==""?"--auto":QuoteArg(topic))+" -b -c "+count.ToString(System.Globalization.CultureInfo.InvariantCulture)+
+   " --text-style "+style;
  }
  void InitMaker(){
+  var styles=E<ListBox>("MakerTextStyle");
+  styles.ItemsSource=new[]{new TextStyleChoice("classic","Classic"),new TextStyleChoice("podium","Podium"),
+                            new TextStyleChoice("rush","Rush")};
+  styles.SelectedIndex=0;
+  styles.SelectionChanged+=(s,e)=>{if(styles.SelectedIndex<0)styles.SelectedIndex=0;};
   On("MakerStart",StartMaker);
   On("MakerStop",StopMaker);
  }
@@ -93,7 +112,7 @@ public partial class MainUI {
    T("MakerLog").Clear();Show("MakerLogPanel",true);
    E<System.Windows.Controls.Expander>("MakerLogPanel").IsExpanded=true;makerStopping=false;
    if(!process.Start())throw new Exception("Could not start generation.");
-   makerProcess=process;B("MakerStart").IsEnabled=false;Show("MakerStop",true);
+   makerProcess=process;B("MakerStart").IsEnabled=false;E<ListBox>("MakerTextStyle").IsEnabled=false;Show("MakerStop",true);
    process.BeginOutputReadLine();process.BeginErrorReadLine();
    await Task.Run(()=>process.WaitForExit());
    if(makerStopping){Notice("Generation stopped. Completed videos remain in the queue.");return;}
@@ -102,7 +121,7 @@ public partial class MainUI {
   }catch(Exception e){Notice(Util.Friendly(e),true);}
   finally{
    if(makerProcess!=null){makerProcess.Dispose();makerProcess=null;}
-   B("MakerStart").IsEnabled=true;Show("MakerStop",false);
+   B("MakerStart").IsEnabled=true;E<ListBox>("MakerTextStyle").IsEnabled=true;Show("MakerStop",false);
    if(page=="Queue")RenderJobs();
   }
  }

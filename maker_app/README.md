@@ -12,8 +12,12 @@ Windows 10/11 with .NET Framework 4.8, build from the repository root and run:
 .\maker_app\Maker.exe
 ```
 
-In the Shorts tab, enter a video count and an optional topic, then select
-**Generate**. Videos are generated sequentially. Leave the topic empty for
+In **Shorts → Create**, enter a video count and an optional topic. Under
+**Text style**, choose **Classic** (the original default), **Podium** (blue
+heading and medals) or **Rush** (slanted type and a live rank counter).
+The empty video pane previews the selected style with sample text. Select
+**Generate** to use it for the entire batch. Existing videos are unchanged.
+Videos are generated sequentially. Leave the topic empty for
 automatically selected Roblox topics; a supplied topic is used for each video.
 The log shows progress and the dedicated browser opens visibly; complete any
 TikTok sign-in or verification yourself.
@@ -59,5 +63,8 @@ In PowerShell, from `Source`:
 ```
 
 The automatic Python pipeline uses the FFmpeg configured in `create_video`.
+The style previews are embedded in the executable. After changing a design,
+run `..\..\create_video\.venv\Scripts\python.exe .\Styles\render.py` from
+`Source` to refresh the samples before rebuilding.
 Legacy media tests require the optional `InstallMedia.ps1` tools.
 `Source` contains the code and build scripts; keep it if you want to rebuild.

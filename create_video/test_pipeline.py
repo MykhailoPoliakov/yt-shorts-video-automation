@@ -60,12 +60,13 @@ class PipelineTests(unittest.TestCase):
                 patch.object(maker.tiktok_finder, "video_duration", return_value=80), \
                 patch.object(maker, "create_thumbnail", side_effect=lambda video, output, *args: output.write_bytes(b"image")), \
                 patch.object(maker.yt_maker, "make_video", side_effect=render) as renderer:
-            result = maker.make_short(" Scary Roblox Clips ")
+            result = maker.make_short(" Scary Roblox Clips ", text_style="rush")
         self.assertEqual(result.read_bytes(), b"video")
         self.assertEqual(finder.call_args.args[0], "Scary Roblox Clips")
         self.assertEqual(generate.call_args.args[:2], ("Scary Roblox Clips", ["Clip 2", "Clip 1"]))
         self.assertEqual(generate.call_args.args[3], ["", "A monster chases the player."])
         self.assertEqual(renderer.call_args.args[0]["clip_count"], 2)
+        self.assertEqual(renderer.call_args.args[0]["text_style"], "rush")
         self.assertEqual(renderer.call_args.args[0]["caption"], "Who Got Away?")
         self.assertEqual([path.name for path in renderer.call_args.kwargs["clips"]], ["2.mp4", "1.mp4"])
         self.assertEqual(renderer.call_args.kwargs["clip_names"], ["Clip 2", "Clip 1"])

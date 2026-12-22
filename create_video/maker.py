@@ -159,13 +159,13 @@ def create_thumbnail(video, output, duration, ffmpeg):
         raise yt_maker.MakerError("FFmpeg did not create a thumbnail.")
 
 
-def make_short(theme, *, from_folder=None, browser=False):
+def make_short(theme, *, from_folder=None, browser=False, text_style=None):
     theme = theme.strip()
     slug = re.sub(r"[^\w]+", "_", theme, flags=re.UNICODE).strip("_")[:100].rstrip("_")
     if not slug:
         raise yt_maker.MakerError("The theme must contain at least one letter or number.")
     finder_config = video_finder.load_config(ROOT / "get_data" / "config.json")
-    render_config = yt_maker.load_config(ROOT / "create_video" / "config.json")
+    render_config = yt_maker.load_config(ROOT / "create_video" / "config.json", text_style=text_style)
     count = finder_config["clip_count"]
     if count > 10:
         raise yt_maker.MakerError("The renderer supports at most 10 clips; reduce the finder clip_count.")
@@ -218,6 +218,7 @@ def main(argv=None):
     parser.add_argument("theme", nargs="?", help="Search topic, or niche with --auto (default: Roblox).")
     parser.add_argument("--auto", action="store_true", help="Let Gemini choose different topics.")
     parser.add_argument("-c", "--count", type=int, default=1, help="Number of finished videos (default: 1).")
+    parser.add_argument("--text-style", choices=yt_maker.TEXT_STYLES, help="Heading and ranking style for this batch.")
     parser.add_argument("-b", "--browser", action="store_true", help="Show the browser from the start.")
     parser.add_argument("-q", "--confirm", action="store_true", help="Review and edit topics before searching.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Show candidate and rendering details.")
@@ -256,7 +257,8 @@ def main(argv=None):
             for number, topic in enumerate(topics, 1):
                 print(video_finder.console_text(f"\n[{number}/{len(topics)}] {topic}"), flush=True)
                 try:
-                    output = make_short(topic, from_folder=args.from_folder, browser=args.browser)
+                    output = make_short(topic, from_folder=args.from_folder, browser=args.browser,
+                                        text_style=args.text_style)
                 except tiktok_finder.NotEnoughClips as error:
                     print(video_finder.console_text(f"  Skipped: {error}"), file=sys.stderr)
                     continue
