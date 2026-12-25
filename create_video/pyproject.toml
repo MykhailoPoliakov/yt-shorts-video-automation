@@ -13,4 +13,4 @@ dependencies = ["Pillow>=10"]
 yt-maker = "yt_maker:main"
 
 [tool.setuptools]
-py-modules = ["yt_maker", "rank_styles"]
+py-modules = ["yt_maker", "rank_styles", "commentary"]

@@ -134,6 +134,7 @@ public partial class MainUI {
   if(media==null)L("StudioStatus").Text="Refresh the clip or render the Short.";
  }
  void ResetStudio(){
+  ResetReview();
   if(media!=null){media.Cancel();media=null;}
   videoFile=null;
   settingRange=true;

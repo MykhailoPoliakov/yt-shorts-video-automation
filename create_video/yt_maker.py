@@ -1,29 +1,54 @@
 import argparse
 import json
 import logging
+import math
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-from PIL import Image, ImageColor, ImageDraw, ImageFont #type: ignore
+from PIL import Image, ImageChops, ImageColor, ImageDraw, ImageFont, ImageStat #type: ignore
 
 if __package__:
-    from . import rank_styles
+    from . import commentary, rank_styles
 else:  # Standalone script and installed yt-maker entry point.
+    import commentary
     import rank_styles
 
 
 ROOT = Path(__file__).resolve().parent
 EXTENSIONS = {".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"}
 TEXT_STYLES = ("classic", "podium", "rush")
+FORMATS = ("ranked", "quick", "story")
+OPTIONS = {
+    "normalize": "Balance loudness across clips.",
+    "dynamic": "Animate the overlay and add an elapsed-time strip.",
+    "mute_source": "Drop all audio from the input clips.",
+    "narrate": "Read the commentary aloud using a local Windows voice.",
+    "subtitles": "Burn timed commentary captions into the video.",
+}
 
 
 class MakerError(Exception):
     pass
+
+
+def validate_options(config):
+    if config.get("format", "ranked") not in FORMATS:
+        raise MakerError(f"format must be one of: {', '.join(FORMATS)}.")
+    for key in OPTIONS:
+        if type(config.get(key, False)) is not bool:
+            raise MakerError(f"{key} must be true or false.")
+    workers = config.get("workers", 1)
+    if type(workers) is not int or not 1 <= workers <= 4:
+        raise MakerError("workers must be an integer between 1 and 4.")
+    language = config.get("voice_language", "en-US")
+    if not isinstance(language, str) or not re.fullmatch(r"[a-zA-Z]{2,3}-[a-zA-Z]{2}", language):
+        raise MakerError("voice_language must be a language and region such as en-US.")
 
 
 def load_config(path, *, text_style=None):
@@ -31,6 +56,7 @@ def load_config(path, *, text_style=None):
         config = json.load(file)
     if not isinstance(config, dict):
         raise MakerError("The configuration must be a JSON object.")
+    validate_options(config)
     if text_style is not None:
         config["text_style"] = text_style
     if config.get("text_style", "classic") not in TEXT_STYLES:
@@ -71,17 +97,49 @@ def load_config(path, *, text_style=None):
     return config
 
 
-def run(command, *, cwd=None, capture=False):
+def run(command, *, cwd=None, capture=False, binary=False, timeout=None):
     try:
         return subprocess.run(
-            command, cwd=cwd, check=True, text=True,
+            command, cwd=cwd, check=True, text=not binary, errors=None if binary else "replace",
             stdout=subprocess.PIPE if capture else subprocess.DEVNULL,
-            stderr=subprocess.PIPE,
+            stderr=subprocess.PIPE, timeout=timeout,
         )
+    except subprocess.TimeoutExpired as error:
+        raise MakerError(f"{Path(command[0]).name} timed out after {timeout} seconds.") from error
     except FileNotFoundError as error:
         raise MakerError(f"Executable not found: {command[0]}") from error
     except subprocess.CalledProcessError as error:
-        raise MakerError(f"{Path(command[0]).name} failed:\n{error.stderr.strip()}") from error
+        message = error.stderr.decode(errors="replace") if binary else error.stderr
+        raise MakerError(f"{Path(command[0]).name} failed:\n{message.strip()}") from error
+
+
+def moment_score(config, clip):
+    """Estimate sustained action using tiny 4 fps frames, not a single flash."""
+    data = run([
+        config["ffmpeg"], "-nostdin", "-v", "error", "-protocol_whitelist", "file",
+        "-i", str(clip), "-t", "180",
+        "-vf", "fps=4,scale=48:32,format=gray", "-an", "-f", "rawvideo", "pipe:1",
+    ], capture=True, binary=True, timeout=180).stdout
+    previous = None
+    scores = []
+    for offset in range(0, len(data), 48 * 32):
+        frame = Image.frombytes("L", (48, 32), data[offset:offset + 48 * 32])
+        if previous is not None:
+            difference = ImageChops.difference(frame, previous)
+            # Cap abrupt cuts and favour visible detail over fades to white.
+            motion = min(45, ImageStat.Stat(difference).mean[0])
+            scores.append(motion * min(1, ImageStat.Stat(frame).stddev[0] / 36))
+        previous = frame
+    if not scores:
+        return 0, 0
+    window = min(4, len(scores))
+    best = max(range(len(scores) - window + 1), key=lambda i: sum(scores[i:i + window]))
+    return sum(scores[best:best + window]) / window, (best + window / 2) / 4
+
+
+def best_order(config, clips):
+    scores = [moment_score(config, clip)[0] for clip in clips]
+    return sorted(range(len(clips)), key=scores.__getitem__)
 
 
 def find_clips(directory, count):
@@ -119,12 +177,12 @@ def wrap_title(draw, text, font, max_width):
 def make_overlay(config, clips, playing, destination, clip_names=None):
     width, height = config["width"], config["height"]
     header = header_height(height)
-    if config.get("text_style", "classic") != "classic":
+    if config.get("text_style", "classic") != "classic" or config.get("format") == "story":
         names = clip_names if clip_names is not None else [clip_name(clip) for clip in clips]
         try:
             overlay = rank_styles.draw_overlay(config, header, names, playing)
         except (OSError, ValueError) as error:
-            raise MakerError(f"Could not draw {config['text_style']} text: {error}") from error
+            raise MakerError(f"Could not draw {config.get('text_style', 'classic')} text: {error}") from error
         overlay.save(destination)
         return
     image = Image.new("RGBA", (width, height))
@@ -178,12 +236,25 @@ def make_overlay(config, clips, playing, destination, clip_names=None):
     image.save(destination)
 
 
-def has_audio(config, clip):
+def media_info(config, clip):
     result = run([
-        config["ffprobe"], "-v", "error", "-select_streams", "a:0",
-        "-show_entries", "stream=index", "-of", "json", str(clip),
-    ], capture=True)
-    return bool(json.loads(result.stdout).get("streams"))
+        config["ffprobe"], "-v", "error", "-protocol_whitelist", "file",
+        "-show_entries", "stream=codec_type,duration:format=duration",
+        "-of", "json", str(clip),
+    ], capture=True, timeout=30)
+    info = json.loads(result.stdout)
+    streams = info.get("streams", [])
+    video = next((s for s in streams if s["codec_type"] == "video"), None)
+    if video is None:
+        raise MakerError(f"No video stream in {clip.name}.")
+    for source in (video, info.get("format", {})):
+        try:
+            duration = float(source.get("duration", 0))
+        except (ValueError, TypeError):
+            continue
+        if math.isfinite(duration) and duration > 0:
+            return duration, any(s["codec_type"] == "audio" for s in streams)
+    raise MakerError(f"Unknown duration for {clip.name}.")
 
 
 def header_height(height):
@@ -191,7 +262,28 @@ def header_height(height):
     return 2 * round(height * 0.19 / 2)
 
 
-def render_segment(config, clip, overlay, output, workdir):
+def audio_filter(config, command, audio, track):
+    source = audio and not config.get("mute_source")
+    normalize = "loudnorm=I=-16:LRA=7:TP=-1.5," if config.get("normalize") else ""
+    if not source and not track.audio:
+        return "anullsrc=r=48000:cl=stereo[a]"
+    if source and not track.audio:
+        return f"[0:a:0]asetpts=PTS-STARTPTS,{normalize}aresample=48000,apad[a]"
+    command += ["-f", "s16le", "-ar", "16000", "-ac", "1", "-i", str(track.audio)]
+    voice = f"[2:a:0]atempo={track.speed:.6f},{normalize}aresample=48000"
+    if not source:
+        return voice + ",apad[a]"
+    # Duck only while speaking. Ease the source back up over the next 300 ms.
+    gain = f"volume='0.16+0.84*clip((t-{track.seconds:.4f})/0.3,0,1)':eval=frame"
+    return (
+        f"[0:a:0]asetpts=PTS-STARTPTS,{normalize}aresample=48000,{gain},apad[bg];"
+        f"{voice}[voice];[bg][voice]amix=inputs=2:duration=first:normalize=0,"
+        "alimiter=limit=0.93:level=0:latency=1[a]"
+    )
+
+
+def render_segment(config, clip, overlay, output, workdir, media, track):
+    duration, audio = media
     width, height, fps = config["width"], config["height"], config["fps"]
     header = header_height(height)
     video_height = height - header
@@ -201,21 +293,31 @@ def render_segment(config, clip, overlay, output, workdir):
         scale += f",crop={width}:{video_height}"
     else:
         scale += f",pad={width}:{video_height}:(ow-iw)/2:(oh-ih)/2:black"
+    # Animate graphics only. Never zoom into gameplay or remove source frames.
+    x = "'-W*0.05*pow(max(0,1-t/0.2),3)'" if config.get("dynamic") else "0"
     filters = (
         f"[0:v:0]setpts=PTS-STARTPTS,fps={fps},{scale},setsar=1,"
         f"pad={width}:{height}:0:{header}:black[base];"
-        "[base][1:v:0]overlay=0:0:shortest=1,format=yuv420p[v];"
+        f"[base][1:v:0]overlay=x={x}:y=0:shortest=1"
     )
-    audio = has_audio(config, clip)
+    if config.get("dynamic"):
+        strip = 2 * max(1, round(height / 480))
+        accent = {"podium": "38E9FF", "rush": "FFE52A"}.get(config.get("text_style"), "50E5A4")
+        filters += (
+            f"[graphic];color=c=0x{accent}:s={width}x{strip}:r={fps}[strip];"
+            f"[graphic][strip]overlay=x='W*(min(t/{duration:.6f},1)-1)':y={header-strip}:shortest=1"
+        )
+    if track.captions:
+        filters += f",ass={track.captions.name}"
+    filters += ",format=yuv420p[v];"
     command = [
         config["ffmpeg"], "-hide_banner", "-loglevel", "error", "-nostdin", "-n",
-        "-i", str(clip), "-loop", "1", "-framerate", str(fps), "-i", str(overlay),
+        "-protocol_whitelist", "file", "-i", str(clip),
+        "-loop", "1", "-framerate", str(fps), "-i", str(overlay),
     ]
-    if not audio:
-        logging.getLogger(__name__).info("Using silence for %s", clip.name)
-        command += ["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"]
-    audio_input = "0:a:0" if audio else "2:a:0"
-    filters += f"[{audio_input}]asetpts=PTS-STARTPTS,aresample=48000,apad[a]"
+    filters += audio_filter(config, command, audio, track)
+    if config.get("workers", 1) > 1:
+        command += ["-filter_complex_threads", "2", "-threads:v", "2"]
     command += [
         "-filter_complex", filters, "-map", "[v]", "-map", "[a]",
         "-shortest", "-c:v", config["video_codec"], "-pix_fmt", "yuv420p",
@@ -225,6 +327,7 @@ def render_segment(config, clip, overlay, output, workdir):
 
 
 def make_video(config, *, clips=None, clip_names=None, output=None):
+    validate_options(config)
     if clips is None:
         clips = find_clips(ROOT / "content", config["clip_count"])
     if len(clips) != config["clip_count"]:
@@ -234,21 +337,43 @@ def make_video(config, *, clips=None, clip_names=None, output=None):
         or not all(isinstance(name, str) and name.strip() for name in clip_names)
     ):
         raise MakerError("Each clip must have a nonempty name.")
+    clips = [Path(clip).resolve() for clip in clips]
     output = Path(output) if output is not None else ROOT / "output" / f"short-{uuid.uuid4().hex[:12]}.mp4"
-    output_dir = output.parent
+    output_dir = output.parent.resolve()
     output_dir.mkdir(parents=True, exist_ok=True)
     if output.exists():
         raise MakerError(f"Output already exists: {output}")
+    media = [media_info(config, clip) for clip in clips]
+    durations = [item[0] for item in media]
+    quick = config.get("format") == "quick"
+    if quick and (len(clips) != 3 or not all(8 <= d <= 18 for d in durations) or sum(durations) < 25):
+        raise MakerError("Quick needs 3 complete 8-18 second clips totaling at least 25 seconds.")
     with tempfile.TemporaryDirectory(prefix="render-", dir=output_dir) as temporary:
         workdir = Path(temporary)
-        segments = []
-        for index, clip in enumerate(clips):
-            logging.getLogger(__name__).info("Rendering rank %d: %s", len(clips) - index, clip.name)
+        tracks = [commentary.Track()] * len(clips)
+        if config.get("narrate") or config.get("subtitles"):
+            lines = config.get("narration", clip_names if clip_names is not None else [clip_name(c) for c in clips])
+            try:
+                tracks = commentary.prepare(config, lines, durations, workdir)
+            except ValueError as error:
+                raise MakerError(str(error)) from error
+
+        def render(index):
+            clip = clips[index]
+            logging.getLogger(__name__).info("Rendering clip %d: %s", index + 1, clip.name)
             overlay = workdir / f"overlay-{index}.png"
             segment = workdir / f"segment-{index}.mp4"
             make_overlay(config, clips, index, overlay, clip_names)
-            render_segment(config, clip, overlay, segment, workdir)
-            segments.append(segment)
+            render_segment(config, clip, overlay, segment, workdir, media[index], tracks[index])
+            return segment
+
+        workers = min(config.get("workers", 1), len(clips))
+        if workers == 1:
+            segments = [render(index) for index in range(len(clips))]
+        else:
+            # map returns results in input order even if the last clip finishes first.
+            with ThreadPoolExecutor(max_workers=workers) as pool:
+                segments = list(pool.map(render, range(len(clips))))
         listing = workdir / "segments.txt"
         listing.write_text("".join(f"file '{segment.name}'\n" for segment in segments), encoding="utf-8")
         rendered = workdir / "short.mp4"
@@ -257,6 +382,8 @@ def make_video(config, *, clips=None, clip_names=None, output=None):
             "-f", "concat", "-safe", "1", "-i", str(listing), "-c", "copy",
             "-movflags", "+faststart", str(rendered),
         ], cwd=workdir)
+        if quick and not 25 <= media_info(config, rendered)[0] <= 55:
+            raise MakerError("Rendered Quick video must be between 25 and 55 seconds.")
         created = False
         try:
             with rendered.open("rb") as source, output.open("xb") as destination:
@@ -270,10 +397,15 @@ def make_video(config, *, clips=None, clip_names=None, output=None):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Make a ranked video from local clips.")
+    parser = argparse.ArgumentParser(description="Make a vertical video from local clips.")
     parser.add_argument("caption", nargs="?", help="Override the title in config.json.")
     parser.add_argument("--text-style", choices=TEXT_STYLES, help="Override the heading and ranking style.")
     parser.add_argument("--config", type=Path, default=ROOT / "config.json", help="Path to a JSON configuration.")
+    parser.add_argument("--format", choices=FORMATS, help="Ranked, three-clip Quick or chronological Story.")
+    parser.add_argument("--workers", type=int, choices=range(1, 5), help="Concurrent segment renders.")
+    parser.add_argument("--smart-order", action="store_true", help="Rank by estimated sustained motion.")
+    for option, description in OPTIONS.items():
+        parser.add_argument("--" + option.replace("_", "-"), action="store_true", default=None, help=description)
     args = parser.parse_args()
     try:
         config = load_config(args.config, text_style=args.text_style)
@@ -281,7 +413,22 @@ def main():
             if not args.caption.strip():
                 raise MakerError("The title cannot be empty.")
             config["caption"] = args.caption
-        output = make_video(config)
+        for key in ("format", "workers", *OPTIONS):
+            if getattr(args, key) is not None:
+                config[key] = getattr(args, key)
+        if config.get("format") == "quick":
+            config["clip_count"] = 3
+        clips = find_clips(ROOT / "content", config["clip_count"])
+        if args.smart_order:
+            if config.get("format") == "story":
+                raise MakerError("Smart order would change story chronology.")
+            order = best_order(config, clips)
+            clips = [clips[i] for i in order]
+            if "narration" in config:
+                if not isinstance(config["narration"], list) or len(config["narration"]) != len(clips):
+                    raise MakerError("narration must contain one line per clip.")
+                config["narration"] = [config["narration"][i] for i in order]
+        output = make_video(config, clips=clips)
     except (MakerError, OSError, json.JSONDecodeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1

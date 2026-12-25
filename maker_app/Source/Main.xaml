@@ -103,6 +103,8 @@
    </StackPanel>
    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
     <Button Name="CreateNav" Style="{StaticResource top}" Content="Shorts"/>
+    <Button Name="DashboardNav" Style="{StaticResource top}" Content="Dashboard"/>
+    <Button Name="PlannerNav" Style="{StaticResource top}" Content="Planner"/>
     <Button Name="QueueNav" Style="{StaticResource top}"><StackPanel Orientation="Horizontal"><TextBlock Text="Queue"/><TextBlock Name="QueueCount" Foreground="#D0D0D0" Margin="4,0,0,0"/></StackPanel></Button>
     <Button Name="CalendarNav" Style="{StaticResource top}" Content="Calendar"/>
     <Button Name="HistoryNav" Style="{StaticResource top}" Content="History"/>
@@ -113,6 +115,8 @@
  <StackPanel>
  <TextBlock Name="Heading" Style="{StaticResource h}" FontSize="21"/>
  <TextBlock Name="Subheading" Style="{StaticResource muted}" Margin="0,0,0,15"/>
+ <StackPanel Name="DashboardPage" Visibility="Collapsed"/>
+ <StackPanel Name="PlannerPage" Visibility="Collapsed"/>
 <StackPanel Name="CalendarPage"><DockPanel Margin="0,5,0,18"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button Name="Prev" Content="‹" FontSize="18"/><Button Name="Today" Margin="8,0" Content="Today"/><Button Name="Next" Content="›" FontSize="18"/></StackPanel><TextBlock Name="Month" FontSize="24" FontWeight="Bold"/></DockPanel>
 <UniformGrid Columns="7" Name="Dates"/><WrapPanel Name="Legend" Margin="5,8,0,15"/><StackPanel Name="Agenda"/></StackPanel>
 
@@ -145,6 +149,7 @@
  <TextBlock Text="Browser profile (optional)" Style="{StaticResource label}"/>
  <TextBox Name="Profile" MaxLength="80"/>
  <CheckBox Name="Manual" Content="Open sign-in link in another browser" Margin="0,12,0,0"/>
+ <CheckBox Name="AnalyticsConsent" Content="Request read-only YouTube Analytics access" Margin="0,12,0,0"/>
  <Button Name="CopyAuth" Visibility="Collapsed" Content="Copy sign-in link" Margin="0,10,0,0"/>
  <WrapPanel Margin="0,16,0,0"><Button Name="Connect" Style="{StaticResource primary}" Content="Sign in with Google"/>
  <Button Name="CancelLogin" Content="Cancel sign-in" Margin="8,0,0,0" Visibility="Collapsed"/></WrapPanel>
@@ -212,11 +217,29 @@
   <ScrollViewer Grid.Row="1" Name="Workspace" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Margin="0,0,5,0">
     <StackPanel Name="StudioPanel">
-     <TextBlock Text="Generation" Style="{StaticResource toolLabel}"/>
+     <TextBlock Text="Destination" Style="{StaticResource toolLabel}"/>
+     <DockPanel Name="SlotHint" Visibility="Collapsed" Margin="0,0,0,5">
+      <Button Name="ClearSlot" Content="Detach" Style="{StaticResource link}" DockPanel.Dock="Right"/>
+      <TextBlock Name="SlotLabel" Style="{StaticResource muted}"/>
+     </DockPanel>
+     <DockPanel Margin="0,0,0,12">
+      <Button Name="SaveRecipe" DockPanel.Dock="Right" Content="Save profile" Margin="8,0,0,0"/>
+      <ComboBox Name="MakerChannel" SelectedValuePath="Id" AutomationProperties.Name="Draft destination"/>
+     </DockPanel>
+     <TextBlock Text="Topic" Style="{StaticResource toolLabel}"/>
      <TextBox Name="MakerTopic" ToolTip="Optional topic. Leave empty to choose a Roblox topic automatically."/>
      <TextBlock Text="Optional topic; leave blank for automatic selection" Style="{StaticResource mini}" Margin="0,5,0,8"/>
-     <TextBlock Text="Number of videos" Style="{StaticResource toolLabel}" Margin="0,4,0,7"/>
-     <TextBox Name="MakerCount" Text="1" Width="100" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+     <Grid Margin="0,4,0,12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="85"/><ColumnDefinition/><ColumnDefinition Width="94"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,10,0"><TextBlock Text="Videos" Style="{StaticResource toolLabel}"/>
+       <TextBox Name="MakerCount" Text="1" MaxLength="3"/></StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="Format" Style="{StaticResource toolLabel}"/>
+       <ComboBox Name="MakerFormat" SelectedValuePath="Id"/></StackPanel>
+      <StackPanel Grid.Column="2"><TextBlock Text="Workers" Style="{StaticResource toolLabel}"/>
+       <ComboBox Name="MakerWorkers" SelectedIndex="0" ToolTip="Parallel clips per video">
+        <ComboBoxItem>1</ComboBoxItem><ComboBoxItem>2</ComboBoxItem><ComboBoxItem>3</ComboBoxItem><ComboBoxItem>4</ComboBoxItem>
+       </ComboBox></StackPanel>
+     </Grid>
      <TextBlock Text="Text style" Style="{StaticResource toolLabel}" Margin="0,4,0,7"/>
      <ListBox Name="MakerTextStyle" SelectedValuePath="Id" AutomationProperties.Name="Video text style"
               Background="Transparent" BorderThickness="0" Padding="0" Margin="-4,0,-4,16"
@@ -253,8 +276,27 @@
        </Style>
       </ListBox.ItemContainerStyle>
      </ListBox>
+     <Expander Header="Editing &amp; source audio" Foreground="#D0D0D0" Margin="0,0,0,12">
+      <StackPanel Margin="0,8,0,0">
+       <UniformGrid Columns="2">
+        <CheckBox Name="OptNormalize" Content="Normalize loudness" Margin="0,5"/>
+        <CheckBox Name="OptDynamic" Content="Dynamic overlays" Margin="0,5"/>
+        <CheckBox Name="OptNarrate" Content="Local narration" Margin="0,5"/>
+        <CheckBox Name="OptSubtitles" Content="Commentary captions" Margin="0,5"/>
+        <CheckBox Name="OptMute" Content="Mute source audio" Margin="0,5"/>
+        <CheckBox Name="OptSmart" Content="Rank by motion" Margin="0,5"/>
+       </UniformGrid>
+       <TextBlock Style="{StaticResource muted}" Text="Captions follow the commentary, not the original speech. Review rights for every source." FontSize="12" Margin="0,5,0,0"/>
+      </StackPanel>
+     </Expander>
+     <DockPanel Margin="0,0,0,12">
+      <Button Name="PickBundle" DockPanel.Dock="Right" Content="Local clips" Margin="8,0,0,0" ToolTip="Choose a folder of MP4 clips or an info.json bundle"/>
+      <Button Name="ClearBundle" DockPanel.Dock="Right" Content="Clear" Visibility="Collapsed" Style="{StaticResource link}"/>
+      <TextBlock Name="InputBundle" Text="Source: TikTok + Gemini" Style="{StaticResource muted}" VerticalAlignment="Center"/>
+     </DockPanel>
      <WrapPanel>
       <Button Name="MakerStart" Content="Generate" Style="{StaticResource primary}"/>
+      <Button Name="ImportReady" Content="Review local MP4" Margin="8,0,0,0" ToolTip="Open a finished Short without contacting an AI service"/>
       <Button Name="MakerStop" Content="Stop" Margin="8,0,0,0" Visibility="Collapsed"/>
      </WrapPanel>
      <Expander Name="MakerLogPanel" Header="Generation log" Visibility="Collapsed" Margin="0,12,0,14">
@@ -315,8 +357,11 @@
     </StackPanel>
     <StackPanel Name="PublishPanel" Visibility="Collapsed">
      <Grid Margin="0,0,0,13"><ComboBox Name="ChannelPick"/><TextBlock Name="NoChannel" Text="No channel connected" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#AAB8C8"/></Grid>
+     <TextBlock Name="BindingLabel" Style="{StaticResource muted}" Margin="0,0,0,8"/>
      <Border Name="Fields">
       <StackPanel>
+       <DockPanel Margin="0,0,0,8"><Button Name="EditMetadata" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Edit details"/>
+        <TextBlock Text="Video details" Style="{StaticResource toolLabel}"/></DockPanel>
        <DockPanel Margin="0,0,0,6"><TextBlock Name="TitleCount" DockPanel.Dock="Right" Text="0 / 100" Style="{StaticResource mini}"/><TextBlock Text="Title" FontWeight="SemiBold"/></DockPanel>
        <TextBox Name="Title" MaxLength="100" IsReadOnly="True"/>
        <DockPanel Margin="0,10,0,6"><Button DockPanel.Dock="Right" Name="RefreshDesc" Style="{StaticResource link}" Content="Refresh" Visibility="Collapsed"/><TextBlock Text="Description" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
@@ -331,6 +376,14 @@
         </DockPanel>
        </Border>
        <ComboBox Name="Audience" SelectedIndex="0" Margin="0,8,0,12"><ComboBoxItem>Select audience</ComboBoxItem><ComboBoxItem>Not made for kids</ComboBoxItem><ComboBoxItem>Made for kids</ComboBoxItem></ComboBox>
+       <Expander Header="Sources and permissions" Name="RightsPanel" Foreground="#D0D0D0" IsExpanded="True" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Name="RightsSources" Style="{StaticResource muted}" Margin="0,6" FontSize="12"/>
+         <TextBlock Text="Evidence for video and sound (ownership, licence or permission)" Style="{StaticResource muted}" FontSize="12"/>
+         <TextBox Name="RightsProof" MaxLength="3000" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="52" MaxHeight="120" VerticalScrollBarVisibility="Auto" Margin="0,6"/>
+         <CheckBox Name="RightsOK"><TextBlock TextWrapping="Wrap" Text="I reviewed every clip and have video and audio rights."/></CheckBox>
+        </StackPanel>
+       </Expander>
       </StackPanel>
      </Border>
      <WrapPanel Margin="0,3,0,6"><RadioButton Name="Timed" GroupName="Plan" IsChecked="True" Content="Scheduled" Margin="0,4,22,4"/><RadioButton Name="Now" GroupName="Plan" Content="Now"/></WrapPanel>
@@ -358,7 +411,7 @@
       </DockPanel>
       <TextBlock Name="WhenText" Style="{StaticResource muted}" Margin="0,3,0,0" FontSize="12"/>
      </StackPanel>
-     <Expander Header="Channel settings and tags" Foreground="#D4D3DE" Margin="0,14,0,12" Visibility="Collapsed">
+     <Expander Header="Channel settings and tags" Foreground="#D4D3DE" Margin="0,14,0,12">
       <StackPanel Name="Advanced">
        <TextBlock Style="{StaticResource label}" Text="Category"/><ComboBox Name="Category"/>
        <TextBlock Text="Playlist" Style="{StaticResource label}"/><ComboBox Name="Playlist"/>

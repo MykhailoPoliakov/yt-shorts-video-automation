@@ -17,8 +17,11 @@ from pathlib import Path
 from urllib.parse import urlencode, urljoin, urlsplit
 
 if __package__:
+    from . import ledger, similarity
     from .video_finder import FinderError, ROOT, console_text, gemini_request, get_api_key, load_config
 else:
+    import ledger
+    import similarity
     from video_finder import FinderError, ROOT, console_text, gemini_request, get_api_key, load_config
 
 
@@ -41,24 +44,50 @@ def fingerprint(path):
     return digest.hexdigest()
 
 
-def previous_clips(output_root):
-    ids, hashes = set(), set()
+def previous_clips(output_root, job, ffmpeg, ffprobe, visual):
+    ids, hashes, visuals = set(), set(), []
+    for video_id, digest, key in job.db.execute("SELECT video_id,sha256,visual FROM clips"):
+        if video_id:
+            ids.add(video_id)
+        if digest:
+            hashes.add(digest)
+        if visual and (samples := similarity.decode(key)):
+            visuals.append(samples)
+    legacy = []
     for path in output_root.glob("tiktok-*/info.json"):
+        if path.is_symlink() or path.parent.resolve().parent != output_root.resolve():
+            raise FinderError(f"Unsafe history path: {path}")
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             for item in data["videos"]:
-                if item.get("video_id"):
-                    ids.add(item["video_id"])
-                if item.get("sha256"):
-                    hashes.add(item["sha256"])
-                elif re.fullmatch(r"\d+\.mp4", item["filename"]):
-                    # Bundles created before source IDs were recorded.
-                    clip = path.parent / item["filename"]
-                    if clip.is_file() and not clip.is_symlink():
-                        hashes.add(fingerprint(clip))
+                if not re.fullmatch(r"\d+\.mp4", item["filename"]):
+                    raise ValueError("Invalid history filename")
+                video_id, digest = item.get("video_id", ""), item.get("sha256", "")
+                if not isinstance(video_id, str) or not isinstance(digest, str):
+                    raise ValueError("Invalid history record")
+                clip = path.parent / item["filename"]
+                available = clip.is_file() and not clip.is_symlink()
+                if not digest and available:
+                    digest = fingerprint(clip)
+                if digest in hashes and (not video_id or video_id in ids):
+                    continue
+                key = None
+                if visual and available:
+                    try:
+                        key = similarity.visual_key(clip, video_duration(clip, ffprobe), ffmpeg)
+                    except FinderError:
+                        log.info("Could not inspect legacy clip %s", clip)
+                    if key:
+                        visuals.append(similarity.decode(key))
+                legacy.append({"video_id": video_id, "sha256": digest, "visual": key})
+                if video_id:
+                    ids.add(video_id)
+                if digest:
+                    hashes.add(digest)
         except (ValueError, KeyError, TypeError, AttributeError) as error:
             raise FinderError(f"Invalid clip history: {path}") from error
-    return ids, hashes
+    job.remember(legacy)
+    return ids, hashes, visuals
 
 
 def generate_search_queries(theme, count, config, api_key, excluded=()):
@@ -231,7 +260,7 @@ def search_candidates(theme, config, gemini_key):
 def video_duration(path, ffprobe):
     try:
         result = subprocess.run(
-            [ffprobe, "-v", "error", "-show_entries", "format=duration",
+            [ffprobe, "-v", "error", "-protocol_whitelist", "file", "-f", "mov", "-show_entries", "format=duration",
              "-of", "json", str(path)],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
         )
@@ -262,7 +291,7 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
         proxy = path.with_name("review-proxy.mp4")
         try:
             subprocess.run(
-                [ffmpeg, "-nostdin", "-v", "error", "-y", "-i", str(path),
+                [ffmpeg, "-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file", "-i", str(path),
                  "-map", "0:v:0", "-map", "0:a:0?", "-vf", "scale=-2:480",
                  "-c:v", "libx264", "-b:v", "350k", "-maxrate", "350k",
                  "-bufsize", "700k", "-c:a", "aac", "-b:a", "48k",
@@ -341,7 +370,8 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
 def compatible_video(path, ffprobe="ffprobe"):
     try:
         result = subprocess.run(
-            [ffprobe, "-v", "error", "-show_entries", "format=format_name:stream=codec_type,codec_name,pix_fmt",
+            [ffprobe, "-v", "error", "-protocol_whitelist", "file",
+             "-show_entries", "format=format_name:stream=codec_type,codec_name,pix_fmt",
              "-of", "json", str(path)],
             capture_output=True, text=True, encoding="utf-8", errors="replace", check=True,
         )
@@ -379,7 +409,7 @@ def save_compatible_video(source, destination, ffmpeg="ffmpeg", ffprobe="ffprobe
                 temporary = Path(file.name)
             try:
                 subprocess.run(
-                    [ffmpeg, "-nostdin", "-v", "error", "-y", "-i", str(source),
+                    [ffmpeg, "-nostdin", "-v", "error", "-y", "-protocol_whitelist", "file", "-i", str(source),
                      "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "libx264",
                      "-pix_fmt", "yuv420p", "-c:a", "aac", "-movflags", "+faststart",
                      "-f", "mp4", str(temporary)],
@@ -485,6 +515,8 @@ def create_output(candidates, theme, ready, output_root):
         "videos": [
             {"filename": f"{number}.mp4", "title": candidate["ai_title"],
              "context": candidate.get("context", ""),
+             "author": candidate["url"].split("/@")[1].split("/")[0],
+             "url": candidate["url"], "rights": "unverified",
              "video_id": candidate["url"].rsplit("/", 1)[-1],
              "sha256": candidate["sha256"]}
             for number, candidate in enumerate(candidates, 1)
@@ -499,6 +531,11 @@ def create_output(candidates, theme, ready, output_root):
 
 
 def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
+    with ledger.attempt(ROOT, config, "search") as job:
+        return _find(theme, config, ffmpeg, ffprobe, job)
+
+
+def _find(theme, config, ffmpeg, ffprobe, job):
     if not theme.strip():
         raise FinderError("Theme must not be empty.")
     api_key = get_api_key("GEMINI_API_KEY")
@@ -509,12 +546,12 @@ def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
     if target > config["clip_count"] * max_seconds:
         raise FinderError("min_video_seconds cannot exceed clip_count multiplied by tiktok_max_clip_seconds.")
     output_root = ROOT / "output"
-    used_ids, used_hashes = previous_clips(output_root)
+    visual = config.get("visual_dedup", True)
+    used_ids, used_hashes, visuals = previous_clips(output_root, job, ffmpeg, ffprobe, visual)
     if used_ids or used_hashes:
         config = {**config, "vary_search": True}
     output_root.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix=".tiktok-", dir=output_root) as temporary, ExitStack() as stack:
-        staging = Path(temporary)
+    with ledger.staging(output_root, job) as staging, ExitStack() as stack:
         ready = staging / "ready"
         ready.mkdir()
         selected = []
@@ -559,6 +596,11 @@ def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
                 if replace is not None and duration <= selected[replace]["duration"]:
                     log.info("Skipped shorter clip")
                     continue
+                key = similarity.visual_key(video, duration, ffmpeg) if visual else None
+                samples = similarity.decode(key)
+                if similarity.matches(samples, visuals):
+                    log.info("Skipped near-identical footage")
+                    continue
                 reviewed += 1
                 try:
                     review = review_video(video, theme.strip(), config, api_key, ffmpeg=ffmpeg)
@@ -568,9 +610,12 @@ def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
                 if review["accepted"]:
                     accepted_path = staging / f"accepted-{uuid.uuid4().hex}.mp4"
                     video.rename(accepted_path)
-                    item = {**candidate, "sha256": digest, "ai_title": review["title"].strip(),
+                    item = {**candidate, "sha256": digest, "visual": key, "video_id": video_id,
+                            "ai_title": review["title"].strip(),
                             "context": review["reason"].strip(),
                             "duration": duration, "path": accepted_path, "channel_key": channel}
+                    if samples:
+                        visuals.append(samples)
                     if replace is None:
                         selected.append(item)
                     else:
@@ -592,7 +637,9 @@ def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
             )
         for number, item in enumerate(selected, 1):
             item["path"].rename(ready / f"{number}.mp4")
-        return create_output(selected, theme.strip(), ready, output_root)
+        result = create_output(selected, theme.strip(), ready, output_root)
+        job.remember(selected)
+        return result
 
 
 def main(argv=None):
@@ -609,7 +656,7 @@ def main(argv=None):
         config["visible_browser"] = args.browser
         theme = config["theme"] if args.theme is None else args.theme
         output_dir = find_and_download(theme, config)
-    except (FinderError, OSError, json.JSONDecodeError, EOFError) as error:
+    except (FinderError, OSError, json.JSONDecodeError, UnicodeError, EOFError) as error:
         print(console_text(f"Error: {error}"), file=sys.stderr)
         return 1
     print(console_text(f"Downloaded videos: {output_dir}"))

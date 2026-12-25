@@ -83,14 +83,51 @@ public partial class MainUI {
  }
  void Drain(){
   var until=DateTime.UtcNow.AddSeconds(12);
-  while(busy&&DateTime.UtcNow<until){
+  while((busy||statusCheck!=null)&&DateTime.UtcNow<until){
    var frame=new System.Windows.Threading.DispatcherFrame();
    Win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>frame.Continue=false));
    System.Windows.Threading.Dispatcher.PushFrame(frame);Thread.Sleep(10);
   }
-  Tests.Must(!busy,"queue timeout");
+  Tests.Must(!busy&&statusCheck==null,"queue timeout");
  }
  public void ExtrasTest(Job sample){
+  var late=Copy(sample);late.When=Util.Utc(DateTime.UtcNow.AddMinutes(-2));late.Video="ABCabc1234q";
+  late.Committed=true;late.State="Запланировано";
+  Tests.Must(Kind(late)!=0,"elapsed schedule is not confirmation");
+  late.State="Опубликовано";Publication.Restore(late);
+  Tests.Must(!late.VerifiedPublic()&&late.PublicationLabel()=="Unverified"&&late.NextCheckUtc>0,"legacy records require evidence");
+  var statusWire=new Mock{at=late.When};
+  var read=new Api(data.Channels.First(),statusWire,CancellationToken.None,()=>{});
+  Action observe=()=>{
+   J info;read.ReadStatuses(new[]{late}).TryGetValue(late.Video,out info);
+   Publication.Observe(late,info,DateTime.UtcNow);
+  };
+  observe();
+  Tests.Must(Kind(late)==2&&late.Observed=="private"&&late.CheckFailures==1,"private after deadline is not published");
+  long later=late.NextCheckUtc;observe();
+  Tests.Must(late.NextCheckUtc>later&&late.CheckFailures==2,"status retry backs off");
+  statusWire.at=Util.Utc(DateTime.UtcNow.AddDays(1));observe();
+  Tests.Must(Kind(late)==2&&late.Observed=="changed","external schedule change");
+  statusWire.at="";statusWire.privacy="unlisted";observe();
+  Tests.Must(Kind(late)==2&&late.Observed=="unlisted","unlisted after deadline");
+  statusWire.privacy="public";statusWire.Processing=true;observe();
+  Tests.Must(Kind(late)!=0&&!late.VerifiedPublic(),"public processing pending");
+  statusWire.Processing=false;observe();
+  Tests.Must(Kind(late)==0&&late.VerifiedPublic()&&late.State=="Опубликовано"&&late.PublishedUtc=="2026-02-02T18:00:00Z","public verification and release time");
+  Publication.Unknown(late,DateTime.UtcNow,"No connection.");
+  Tests.Must(!late.VerifiedPublic()&&Kind(late)!=0&&late.NextCheckUtc>DateTime.UtcNow.Ticks,"unknown is not public");
+  statusWire.failedStatus="rejected";observe();
+  Tests.Must(!late.VerifiedPublic()&&late.Observed=="failed","rejected processing");
+  statusWire.failedStatus="";statusWire.Missing=true;observe();
+  Tests.Must(!late.VerifiedPublic()&&late.Observed=="missing","missing video");
+  statusWire.Missing=false;statusWire.videoOwner="UC_other";observe();
+  Tests.Must(!late.VerifiedPublic()&&late.Observed=="unknown","wrong video owner");
+  statusWire.videoOwner=late.Owner;statusWire.videoId="Other";observe();
+  Tests.Must(!late.VerifiedPublic()&&late.Observed=="missing","wrong video ID");
+  statusWire.videoId=late.Video;late.Mode=1;statusWire.privacy="private";observe();
+  Tests.Must(Kind(late)==4&&!late.NeedsAttention()&&late.PublicationLabel()=="Private","intentional private non-green");
+  Tests.Must(statusWire.Calls.All(x=>x.StartsWith("GET ")),"read-only status checks");
+  Console.WriteLine("PASS legacy, due private, drift, unlisted, processing, public, unavailable, identity and read-only reconciliation");
   Tests.Must(sample.Lead==15&&!Ready(sample)&&sample.Starts()==sample.Time().AddMinutes(-15),"scheduled lead");
   var due=Copy(sample);due.When=Util.Utc(DateTime.UtcNow.AddMinutes(10));due.State="Ожидает старта";
   Tests.Must(Ready(due),"inside lead");due.State="На паузе";Tests.Must(!Ready(due),"paused");
@@ -107,9 +144,11 @@ public partial class MainUI {
   data.Jobs.Clear();
   var a=Copy(sample);a.Key="queue1";var b=Copy(sample);b.Key="queue2";b.When=Util.Utc(b.Time().AddHours(1));b.Image=null;b.Mode=1;
   data.Jobs.Add(a);data.Jobs.Add(b);
+  var gone=Copy(a);gone.Key="gone";gone.Owner="missing";gone.When=Util.Utc(DateTime.UtcNow.AddMinutes(2));data.Jobs.Add(gone);
   var m=new Mock{Cut=false,Processing=true};wire=m;
   Page("Queue");Pump();Drain();
   Tests.Must(!data.Jobs[0].Committed&&data.Jobs[0].State=="Обработка видео"&&data.Jobs[1].Committed&&m.Created==2,"waiting does not block next job");
+  Tests.Must(data.Jobs[2].State=="Ошибка"&&data.Jobs[2].Note.Contains("Reconnect"),"missing profile isolated");
   m.Processing=false;data.Jobs[0].RetryUtc=0;Pump();Drain();
   Tests.Must(data.Jobs[0].Committed&&m.Created==2&&vault.Load().Jobs[0].Committed&&m.SetTime==1,"queue resumption");
   Edit(data.Jobs[0]);Tests.Must(revise=="queue1"&&C("Zone").SelectedValue.ToString()==sample.Zone,"editing");Edit(null);
@@ -118,6 +157,22 @@ public partial class MainUI {
   x=data.Jobs[0];x.PriorWhen=x.When;x.When=Util.Utc(x.Time().AddHours(2));x.FinalSent=false;x.Committed=false;x.State="В очереди";m.at=Util.Utc(DateTime.UtcNow.AddDays(40));Pump();Drain();
   Tests.Must(!data.Jobs[0].Committed&&m.SetTime==2&&data.Jobs[0].State=="Ошибка","schedule conflict");
   Console.WriteLine("PASS WPF queue, parallel processing wait, vault and schedule change conflict");
+  var pending=Copy(sample);pending.FinalSent=true;pending.State="Ошибка";pending.Video=m.videoId;
+  pending.When=Util.Utc(DateTime.UtcNow.AddMinutes(-3));pending.Key="uncertain";
+  data.Jobs.Clear();data.Jobs.Add(pending);
+  m.at="";m.privacy="public";m.Calls.Clear();
+  using(var gate=new ManualResetEventSlim(false)){
+   m.ReadGate=gate;
+   RefreshPublicationStatus(pending);RefreshPublicationStatus(pending);gate.Set();Drain();
+   m.ReadGate=null;
+  }
+  Tests.Must(pending.VerifiedPublic()&&pending.Committed&&vault.Load().Jobs[0].VerifiedPublic(),"verified lost visibility reply persisted");
+  Tests.Must(m.Calls.Count==2&&m.Calls.All(call=>call.StartsWith("GET ")),"single read-only check on double-click");
+  m.Wrong=true;RefreshPublicationStatus();Drain();
+  Tests.Must(!pending.VerifiedPublic()&&pending.Observed=="unknown"&&pending.NeedsAttention(),"wrong profile cannot confirm publication");
+  m.Wrong=false;m.privacy="private";RefreshPublicationStatus();Drain();
+  Tests.Must(pending.Observed=="private"&&Kind(pending)==2,"private after public shown as changed");
+  Console.WriteLine("PASS asynchronous read-only queue checks, single-flight and stale visibility correction");
  }
  public Job Populate(string v,string thumb){
   Page("New");SelectFile(v,false);SelectImage(thumb);
@@ -144,7 +199,9 @@ class Mock:IWire {
  public List<string> Calls=new List<string>();
  public bool Processing=false;
  public bool Cut=true,Wrong,Lost,InList,Refuse,NoAuth,RejectThumb,NoPublish;
- public string at="",privacy="private";
+ public string at="",privacy="private",videoId="ABCabc1234q",videoOwner="UC01",failedStatus="";
+ public bool Missing,LostChunk,LostFinal,FinalAccepted,LostId;
+ public ManualResetEventSlim ReadGate;
  public Resp Send(string method,string url,string token,string type,byte[] b,int n,J head,CancellationToken cancel){
   cancel.ThrowIfCancellationRequested();
   if(url.StartsWith("https://translation.googleapis.com/")){
@@ -170,15 +227,21 @@ class Mock:IWire {
   if(url.EndsWith("/session")){
    Put++;
    string range=Util.Str(head,"Content-Range");
-   if(n==0){Probe++;Tests.Must(range.StartsWith("bytes */"),"resume probe");return new Resp(308){Range="bytes=0-4194303"};}
+   if(n==0){Probe++;Tests.Must(range.StartsWith("bytes */"),"resume probe");if(FinalAccepted)return new Resp(201,Util.Json(new{id=videoId}));return new Resp(308){Range="bytes=0-4194303"};}
+   if(LostChunk){LostChunk=false;throw new IOException("lost mid-upload");}
    if(Cut){Cut=false;return new Resp(503);}
    if(Probe>0)Tests.Must(range.StartsWith("bytes 4194304-")&&n==4194304+100,"resume offset");
    else if(n==Publisher.Block)return new Resp(308){Range="bytes=0-8388607"};
-   return new Resp(201,"{\"id\":\"ABCabc1234q\"}");
+   FinalAccepted=true;
+   if(LostFinal){LostFinal=false;throw new IOException("lost final response");}
+   return new Resp(201,Util.Json(new{id=videoId}));
   }
   if(url.Contains("videos?")&&method=="GET"){
-   var st=new J{{"privacyStatus",privacy},{"uploadStatus",Processing?"uploaded":"processed"}};if(at!="")st["publishAt"]=at;
-   return new Resp(200,Util.Json(new{items=new[]{new{snippet=new{channelId="UC01"},status=st,processingDetails=new{processingStatus=Processing?"processing":"succeeded"}}}}));
+   if(ReadGate!=null)ReadGate.Wait(cancel);
+   if(LostId){LostId=false;throw new IOException("lost after video id");}
+   if(Missing)return new Resp(200,"{\"items\":[]}");
+   var st=new J{{"privacyStatus",privacy},{"uploadStatus",failedStatus!=""?failedStatus:Processing?"uploaded":"processed"}};if(at!="")st["publishAt"]=at;
+   return new Resp(200,Util.Json(new{items=new[]{new{id=videoId,snippet=new{channelId=videoOwner,publishedAt="2026-02-02T18:00:00Z"},status=st,processingDetails=new{processingStatus=Processing?"processing":"succeeded"}}}}));
   }
   if(url.Contains("thumbnails/set?")){Thumb++;Tests.Must(n>20&&type=="image/png","image");return new Resp(RejectThumb?403:200,"{}");}
   if(url.Contains("playlistItems?")){
@@ -201,6 +264,44 @@ class Tests {
  static void Reject(Action a,string label){bool rejected=false;try{a();}catch(Exception e){if(e.Message.StartsWith("FAIL")||e.Message.StartsWith("Unhandled"))throw;rejected=true;Console.WriteLine("REJECT "+label+" / "+e.Message);}Must(rejected,label);}
  static Job Duplicate(Job j){return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Job>(Util.Json(j));}
  static void Send(Channel c,Job j,IWire m){new Publisher(c,j,m,CancellationToken.None,(x,p)=>{}).Run();}
+ static void RecoveryTests(Channel c,Job sample){
+  var dir=Path.Combine("testing","backup-"+Guid.NewGuid().ToString("N"));
+  var store=new Vault(dir);
+  try{
+   var queued=Duplicate(sample);queued.State="Ожидает старта";
+   var records=new Data();records.Channels.Add(c);records.Jobs.Add(queued);
+   store.Save(records);queued.Title="Changed after backup";store.Save(records);
+   Must(!Encoding.UTF8.GetString(File.ReadAllBytes(store.BackupName)).Contains("TEST_REFRESH"),"encrypted backup");
+   var before=File.ReadAllBytes(store.BackupName);
+   File.WriteAllBytes(store.FileName,new byte[]{1,2,3,4});
+   var recovered=store.Load();
+   Must(store.Recovered&&recovered.Jobs[0].RecoveryHold&&recovered.Jobs[0].State=="На паузе"&&recovered.Jobs[0].Title==sample.Title,"backup pauses incomplete uploads");
+   var wire=new Mock();
+   Reject(()=>Send(c,recovered.Jobs[0],wire),"no automatic replay from backup");
+   Must(wire.Calls.Count==0,"backup cannot upload");
+   store.Save(recovered);
+   Must(before.SequenceEqual(File.ReadAllBytes(store.BackupName))&&store.Load().Jobs[0].RecoveryHold&&!store.Recovered,"preserve backup when replacing corrupt primary");
+   Console.WriteLine("PASS encrypted atomic backup recovery and replay guard");
+  }finally{File.Delete(store.FileName);File.Delete(store.BackupName);Directory.Delete(dir);}
+  for(int failure=0;failure<4;failure++)for(int n=0;n<5;n++){
+   var m=new Mock{Cut=false,LostChunk=failure==0,LostFinal=failure==1,LostId=failure==2,NoPublish=failure==3};
+   Job active=Duplicate(sample),saved=null;
+   active.Image=null;active.Playlist=null;
+   bool interrupted=false;
+   try{new Publisher(c,active,m,CancellationToken.None,(job,persist)=>{if(persist)saved=Duplicate(job);}).Run();}
+   catch(Exception e){
+    if(!(e is IOException)&&!e.Message.StartsWith("Connection interrupted"))throw;
+    interrupted=true;
+   }
+   Must(interrupted&&saved!=null&&!saved.Committed,"simulated interruption");
+   // Restart from the last durable snapshot, not the live in-memory object.
+   Publication.Restore(saved);Must(saved.State=="На паузе","recovery pauses new writes");
+   if(failure==1)saved.File=Path.Combine("testing","moved-after-final.mp4");
+   Send(c,saved,m);Send(c,saved,m);
+   Must(saved.Committed&&saved.Video==m.videoId&&m.Created==1&&m.SetTime==1&&m.Probe==(failure<2?1:0),"single upload and visibility change after recovery");
+  }
+  Console.WriteLine("PASS 20 interrupted uploads: chunk, final reply, persisted ID, visibility; 20 recovered, 0 duplicates");
+ }
  static void Loop(){
   var srv=new TcpListener(IPAddress.Loopback,0);srv.Start();
   try{
@@ -247,6 +348,11 @@ class Tests {
   var url=Auth.AuthUrl(c,"http://127.0.0.1:61002/","state","verifier");
   Must(url.Contains("code_challenge_method=S256")&&!url.Contains("TEST_SECRET")&&!url.Contains("invalid")&&!Api.Trusted("https://www.googleapis.com.evil.example"),"PKCE");
   Must(Util.Challenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")=="E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM","PKCE vector");
+  Must(!Uri.UnescapeDataString(url).Contains(Auth.AnalyticsScope),"default scope");
+  c.RequestAnalytics=true;
+  Must(Uri.UnescapeDataString(Auth.AuthUrl(c,"http://127.0.0.1:61002/","state","verifier")).Contains(Auth.AnalyticsScope),"opt-in analytics");
+  c.RequestAnalytics=false;
+  Reject(()=>api.Request("POST","https://youtubeanalytics.googleapis.com/v2/reports?ids=channel"),"read-only analytics");
   empty.Channels.Add(c);ui.FillChannels(c.Id);
   var sample=ui.Populate(video,img);ui.Capture("form",1240,1210);ui.ExtrasTest(sample);sample.Lead=0;ui.Capture("small",1000,700);
   Must(sample.Tags.Count==3&&sample.Category=="22"&&!String.IsNullOrEmpty(sample.Playlist),"form");
@@ -255,6 +361,8 @@ class Tests {
   Reject(()=>Util.ToUtc(new DateTime(2027,3,28),"02:30",tz),"missing hour");
   Reject(()=>Util.ToUtc(new DateTime(2027,10,31),"02:30",tz),"ambiguous hour");
   var j=Duplicate(sample);j.When=Util.Utc(DateTime.UtcNow.AddMinutes(-60));Reject(()=>Send(c,j,mock),"past date");
+  j=Duplicate(sample);j.FileHash="not-the-actual-hash";Reject(()=>Send(c,j,mock),"same timestamp but changed content");
+  j=Duplicate(sample);j.Bytes=123;Reject(()=>Send(c,j,mock),"orphaned resumable state");
   j=Duplicate(sample);j.Stamp=20;Reject(()=>Send(c,j,mock),"modified file");
   j=Duplicate(sample);mock.Wrong=true;Reject(()=>Send(c,j,mock),"wrong channel");mock.Wrong=false;
   Must(mock.Created==0,"no upload");
@@ -270,11 +378,13 @@ class Tests {
   mock.NoPublish=true;Reject(()=>Send(c,bad,mock),"lost schedule reply");Send(c,bad,mock);
   Must(mock.Created==1&&mock.SetTime==1&&mock.PostList==1&&mock.Thumb==2&&bad.Committed,"no duplicates");
   Console.WriteLine("PASS idempotent retry, encrypted local data and partial failures");
+  RecoveryTests(c,sample);
   foreach(int mode in new[]{1,2,3}){
    var m=new Mock{Cut=false};j=Duplicate(sample);j.Mode=mode;j.Image=null;j.Playlist="";Send(c,j,m);
    Must(j.Committed&&m.privacy==new[]{"","private","unlisted","public"}[mode]&&m.Thumb==0&&m.PostList==0,"privacy");
   }
   var refusal=new Mock{Cut=false,Refuse=true};var refused=Duplicate(sample);Reject(()=>Send(c,refused,refusal),"missing readback");Must(!refused.Committed,"unverified schedule");
+  Reject(()=>Send(c,refused,refusal),"do not replay ambiguous visibility updates");Must(refusal.SetTime==1&&refusal.Created==1,"verify only after uncertain change");
   var paused=Duplicate(sample);paused.Key="two";paused.Title="Новый дубль";paused.Bytes=4300000;paused.State="На паузе";empty.Jobs.Add(paused);
   ui.Page("Queue");ui.Capture("queue");ui.Page("History");ui.Capture("history");for(int d=-6;d<=6;d++){
    var demo=Duplicate(sample);demo.Key="demo"+d;demo.When=Util.Utc(DateTime.Today.AddDays(d).AddHours(18).ToUniversalTime());demo.Committed=d<0;

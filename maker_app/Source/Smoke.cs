@@ -23,7 +23,7 @@ class Smoke {
    if(ui.E<Expander>("MakerLogPanel").Visibility!=Visibility.Collapsed||
       ui.E<StackPanel>("PublishPanel").Visibility!=Visibility.Collapsed)
     throw new Exception("Generation log and publication controls must be hidden initially.");
-   foreach(string key in new[]{"QueueNav","CalendarNav","HistoryNav","SetupNav","CreateNav","AccountsNav"}){
+   foreach(string key in new[]{"QueueNav","CalendarNav","HistoryNav","DashboardNav","PlannerNav","SetupNav","CreateNav","AccountsNav"}){
     ui.E<Button>(key).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
     Console.WriteLine(key+" => "+ui.E<TextBlock>("Heading").Text);
    }

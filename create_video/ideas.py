@@ -10,7 +10,7 @@ def identity(text):
     return re.sub(r"[\W_]+", "", text.casefold())
 
 
-def history(output):
+def history(output, *, include_plans=False):
     """Use completed bundles as the history, newest first."""
     records = []
     for path in sorted(output.glob("*/metadata.json"), key=lambda p: p.stat().st_mtime, reverse=True):
@@ -19,7 +19,8 @@ def history(output):
         except (ValueError, OSError):
             continue
         if isinstance(data, dict):
-            records.append({k: data[k] for k in ("theme", "title", "caption")
+            fields = ("theme", "title", "caption", "plan_id") if include_plans else ("theme", "title", "caption")
+            records.append({k: data[k] for k in fields
                             if isinstance(data.get(k), str)})
     return records
 

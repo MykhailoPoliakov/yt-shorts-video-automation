@@ -21,7 +21,7 @@ internal sealed class TextStyleChoice : Choice {
  }
 }
 internal sealed class GeneratedBundle {
- internal string Folder,Video,Title,Error;
+ internal string Folder,Video,Title,Error,Owner,Id,PlanId,Theme,Format,Style;
 }
 public partial class MainUI {
  Process makerProcess;
@@ -58,9 +58,18 @@ public partial class MainUI {
  }
  string MakerArguments(string root,string topic,int count){
   string style=(string)E<ListBox>("MakerTextStyle").SelectedValue;
-  return "-u -X utf8 "+QuoteArg(Path.Combine(root,"create_video","maker.py"))+" "+
-   (topic==""?"--auto":QuoteArg(topic))+" -b -c "+count.ToString(System.Globalization.CultureInfo.InvariantCulture)+
-   " --text-style "+style;
+  var recipe=ReadRecipe();
+  if(inputFolder!=null&&(topic==""||count!=1))throw new Exception("Choose a topic and one video for local generation.");
+  if(activeSlot!=null&&(count!=1||activeSlot.Owner!=Destination()))throw new Exception("A planner slot is for one video on the selected channel.");
+  string args="-u -X utf8 "+QuoteArg(Path.Combine(root,"create_video","maker.py"));
+  if(inputFolder==null)args+=(topic==""?" --auto":topic.StartsWith("-")?"":" "+QuoteArg(topic))+" -b";
+  else args+=" --offline --from-folder "+QuoteArg(inputFolder);
+  args+=" -c "+count.ToString(System.Globalization.CultureInfo.InvariantCulture);
+  if(Destination()!="")args+=" --channel-id "+QuoteArg(Destination());
+  if(activeSlot!=null)args+=" --plan-id "+QuoteArg(activeSlot.Id);
+  args+=recipe.Arguments()+" --text-style "+style;
+  if(inputFolder!=null||topic.StartsWith("-"))args+=" -- "+QuoteArg(topic);
+  return args;
  }
  void InitMaker(){
   var styles=E<ListBox>("MakerTextStyle");
@@ -94,8 +103,8 @@ public partial class MainUI {
  async void StartMaker(){
   if(makerProcess!=null){Notice("A generation batch is already running.",true);return;}
   int count;
-  if(!Int32.TryParse(T("MakerCount").Text.Trim(),out count)||count<1){
-   Notice("Enter a positive number of videos.",true);return;
+  if(!Int32.TryParse(T("MakerCount").Text.Trim(),out count)||count<1||count>100){
+   Notice("Enter a video count from 1 to 100.",true);return;
   }
   try{
    string root=MakerRoot();
@@ -103,6 +112,9 @@ public partial class MainUI {
    if(!File.Exists(python))throw new Exception("Python environment not found. Follow the setup instructions in the README.");
    string topic=T("MakerTopic").Text.Trim();
    string args=MakerArguments(root,topic,count);
+   var slot=activeSlot;
+   if(slot!=null&&ReadGeneratedBundles(Path.Combine(root,"create_video","output")).Any(b=>b.PlanId==slot.Id&&b.Error==null))
+    throw new Exception("This slot already has a video. Open it from Queue.");
    var process=new Process{StartInfo=new ProcessStartInfo(python,args){
     WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
     RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}};
@@ -117,12 +129,15 @@ public partial class MainUI {
    await Task.Run(()=>process.WaitForExit());
    if(makerStopping){Notice("Generation stopped. Completed videos remain in the queue.");return;}
    if(process.ExitCode!=0)throw new Exception("Batch did not finish. Check the log; completed videos remain in the queue.");
+   if(slot!=null&&activeSlot==slot)SetSlot(null);
    Notice("Generation complete. Review the videos in the queue.");
   }catch(Exception e){Notice(Util.Friendly(e),true);}
   finally{
    if(makerProcess!=null){makerProcess.Dispose();makerProcess=null;}
    B("MakerStart").IsEnabled=true;E<ListBox>("MakerTextStyle").IsEnabled=true;Show("MakerStop",false);
    if(page=="Queue")RenderJobs();
+   if(page=="Dashboard")DashboardView();
+   if(page=="Planner")PlannerView();
   }
  }
  static List<GeneratedBundle> ReadGeneratedBundles(string output){
@@ -136,6 +151,8 @@ public partial class MainUI {
    var item=new GeneratedBundle{Folder=folder};
    try{
     var metadata=Util.Parse(File.ReadAllText(metadataPath,Encoding.UTF8));
+    item.Owner=Util.Str(metadata,"channel_id");item.Id=Util.Str(metadata,"bundle_id");item.PlanId=Util.Str(metadata,"plan_id");
+    item.Theme=Util.Str(metadata,"theme");item.Format=Util.Str(metadata,"format");item.Style=Util.Str(metadata,"text_style");
     item.Title=Util.Str(metadata,"title");string filename=Util.Str(metadata,"video_file");
     if(String.IsNullOrWhiteSpace(item.Title)||String.IsNullOrWhiteSpace(filename)||
        filename!=Path.GetFileName(filename)||filename.IndexOfAny(new[]{'/','\\'})>=0||
@@ -143,7 +160,8 @@ public partial class MainUI {
      throw new InvalidDataException("Invalid title or video filename.");
     item.Video=Path.Combine(folder,filename);
     if(!File.Exists(item.Video))throw new InvalidDataException("Video file is missing.");
-   }catch(IOException error){item.Error=error.Message;}
+   }catch(InvalidDataException error){item.Error=error.Message;}
+   catch(IOException error){item.Error=error.Message;}
    catch(UnauthorizedAccessException error){item.Error=error.Message;}
    catch(ArgumentException error){item.Error=error.Message;}
    catch(InvalidOperationException error){item.Error=error.Message;}
@@ -165,8 +183,11 @@ public partial class MainUI {
    Text(box,String.IsNullOrEmpty(current.Title)?Path.GetFileName(current.Folder):current.Title,17,"#FAFAFA",true);
    if(current.Error!=null)Text(box,"Cannot open bundle: "+current.Error,13,"#FF6583");
    else{
+    var ch=data.Channels.FirstOrDefault(c=>c.Id==current.Owner);
+    Text(box,(String.IsNullOrEmpty(current.Owner)?"Unassigned":ch==null?current.Owner:ch.ToString())+
+     (String.IsNullOrEmpty(current.Format)?"":"   /   "+current.Format+"   /   "+current.Style),13);
     var jobs=data.Jobs.Where(j=>String.Equals(j.SourceFile??j.File,current.Video,StringComparison.OrdinalIgnoreCase)).ToList();
-    Text(box,jobs.Count==0?"Ready for review":String.Join(" · ",jobs.Select(j=>NameOf(j)+": "+Util.DisplayState(j.State))),13);
+    Text(box,jobs.Count==0?"Ready for review":String.Join(" · ",jobs.Select(j=>NameOf(j)+": "+j.PublicationLabel())),13);
    }
    var row=new System.Windows.Controls.WrapPanel();box.Children.Add(row);
    if(current.Error==null)Btn(row,"Review & upload",()=>{
@@ -197,7 +218,7 @@ public partial class MainUI {
   var tags=raw as object[];
   if(String.IsNullOrWhiteSpace(title)||String.IsNullOrWhiteSpace(description)||tags==null||
      tags.Any(x=>!(x is string)))throw new Exception("Metadata is missing the title, description or tags.");
-  ResetStudio();SelectFile(path,false);
+  ResetStudio();SelectFile(path,false);BindReview(metadata);
   T("Lang").Text="en";T("Targets").Clear();
   T("Title").Text=autoTitle=title;T("Desc").Text=autoDescription=description;
   T("Tags").Text=String.Join(", ",tags.Cast<string>());

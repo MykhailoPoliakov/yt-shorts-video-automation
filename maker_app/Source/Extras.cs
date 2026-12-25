@@ -100,28 +100,30 @@ public partial class MainUI{
  static bool Waiting(Job j){return j.State=="В очереди"||j.State=="Обработка видео"||j.State=="Ожидает старта";}
  static bool Ready(Job j){return !j.Committed&&Waiting(j)&&j.Starts()<=DateTime.UtcNow&&j.RetryUtc<=DateTime.UtcNow.Ticks;}
  void Tick(){
+  if(closed)return;
   if(!busy&&!connecting&&!quitting&&data.Jobs.Any(Ready))Pump();
+  PollPublicationStatus();
  }
  void Nav(string name){
   page=name;
   if(name=="Calendar"||name=="History"||name=="Setup")L("Heading").Text=name=="Calendar"?"Calendar":name=="History"?"History":"Settings";
-  foreach(string n in new[]{"Setup","Accounts","Queue","New","Calendar","History"}){
+  foreach(string n in new[]{"Setup","Accounts","Queue","New","Calendar","History","Dashboard","Planner"}){
    if(n!="History")Show(n+"Page",n==name||(n=="Queue"&&name=="History"));
    var b=B((n=="New"?"Create":n)+"Nav");b.Foreground=Ink(n==name?"#FFFFFF":"#B3B4BF");b.Background=Ink(n==name?"#303030":"Transparent");
   }
   Show("Subheading",name=="Queue"||name=="History"||name=="Calendar");
-  L("Subheading").Text=name=="Queue"?"The timer runs while Maker is open.":name=="History"?"Saved jobs. Verify visibility in YouTube Studio.":"Computer local time.";
+  L("Subheading").Text=name=="Queue"?"The timer runs while Maker is open.":name=="History"?"Latest checks, not a live feed. Use Check again for current visibility.":"Computer local time. Green requires a confirmed public video.";
   if(name=="Calendar")CalendarView();
  }
 
  DateTime DayOf(Job j){DateTime d;if(j.Mode==0)return j.Time().ToLocalTime();return DateTime.TryParse(j.Created,out d)?d.ToLocalTime():DateTime.MinValue;}
- int Kind(Job j){return j.State=="Ошибка"?2:j.Committed&&(j.Mode!=0||j.Time()<=DateTime.UtcNow)?0:1;}
+ int Kind(Job j){return j.NeedsAttention()?2:j.VerifiedPublic()?0:j.Committed&&(j.Observed=="private"||j.Observed=="unlisted")?4:1;}
  void CalendarView(){
   var host=E<UniformGrid>("Dates");host.Children.Clear();
   var ru=new CultureInfo("en-US");L("Month").Text=ru.TextInfo.ToTitleCase(month.ToString("MMMM yyyy",ru));
-  var colors=new[]{"#39D789","#FFD046","#FF5555","#90949C"};
+  var colors=new[]{"#39D789","#FFD046","#FF5555","#90949C","#57AFFF"};
   var legend=E<WrapPanel>("Legend");legend.Children.Clear();
-  int li=0;foreach(string n in new[]{"Completed or date passed","Scheduled","Error","Available"})Text(legend,"●  "+n+"      ",13,colors[li++]);
+  int li=0;foreach(string n in new[]{"Public","Pending","Check","Empty","Private / unlisted"})Text(legend,"●  "+n+"      ",13,colors[li++]);
   foreach(string n in new[]{"Mon","Tue","Wed","Thu","Fri","Sat","Sun"})Text(host,n,16,"#A6A7AE",true).HorizontalAlignment=HorizontalAlignment.Center;
   int start=((int)month.DayOfWeek+6)%7,total=((DateTime.DaysInMonth(month.Year,month.Month)+start+6)/7)*7;
   var dated=data.Jobs.ToLookup(x=>DayOf(x).Date);
@@ -139,8 +141,9 @@ public partial class MainUI{
   if(picked>=DateTime.Today&&revise==null)Btn(row,"+ New on this date",()=>{Page("New");E<DatePicker>("Day").SelectedDate=picked;E<RadioButton>("Timed").IsChecked=true;});
   foreach(var job in dated[picked].OrderBy(DayOf)){
    var entry=new WrapPanel();day.Children.Add(entry);
-   Text(entry,DayOf(job).ToString("HH:mm")+"   "+job.Title+"   ·   "+NameOf(job)+"   ·   "+Util.DisplayState(job.State)+"    ",15,colors[Kind(job)]).Margin=new Thickness(5,12,0,6);
+   Text(entry,DayOf(job).ToString("HH:mm")+"   "+job.Title+"   ·   "+NameOf(job)+"   ·   "+job.PublicationLabel()+"    ",15,colors[Kind(job)]).Margin=new Thickness(5,12,0,6);
    Btn(entry,job.Committed?"History":"Queue",()=>Page(job.Committed?"History":"Queue"));
+   CheckDetails(day,entry,job);
   }
  }
 }

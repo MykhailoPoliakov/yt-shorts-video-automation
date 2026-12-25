@@ -14,6 +14,7 @@ using J=System.Collections.Generic.Dictionary<string,object>;
 namespace Kadr {
 public static class Auth {
  public const string TokenUrl="https://oauth2.googleapis.com/token",Scope="https://www.googleapis.com/auth/youtube.force-ssl";
+ public const string AnalyticsScope="https://www.googleapis.com/auth/yt-analytics.readonly";
  public static Channel Read(string alias,string path){
   if(String.IsNullOrWhiteSpace(alias)||alias.Trim().Length>60)throw new Exception("Enter a short channel name.");
   if(!File.Exists(path)||new FileInfo(path).Length>262144)throw new Exception("Select the downloaded Google OAuth client JSON.");
@@ -24,7 +25,8 @@ public static class Auth {
   return c;
  }
  public static string AuthUrl(Channel c,string redirect,string state,string verifier){
-  return "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent%20select_account&client_id="+Util.Esc(c.Client)+"&redirect_uri="+Util.Esc(redirect)+"&scope="+Util.Esc(Scope)+"&state="+state+"&code_challenge="+Util.Challenge(verifier)+"&code_challenge_method=S256";
+  var scopes=c.RequestAnalytics?Scope+" "+AnalyticsScope:Scope;
+  return "https://accounts.google.com/o/oauth2/v2/auth?response_type=code&access_type=offline&prompt=consent%20select_account&client_id="+Util.Esc(c.Client)+"&redirect_uri="+Util.Esc(redirect)+"&scope="+Util.Esc(scopes)+"&state="+state+"&code_challenge="+Util.Challenge(verifier)+"&code_challenge_method=S256";
  }
  public static string ReadCallback(TcpListener server,string state,CancellationToken cancel){
   var until=DateTime.UtcNow.AddMinutes(6);
@@ -75,7 +77,7 @@ public static class Auth {
   if(!String.IsNullOrEmpty(Util.Str(token,"refresh_token")))c.Refresh=Util.Str(token,"refresh_token");
  }
 }
-public class Api {
+public partial class Api {
  public const string Root="https://www.googleapis.com/youtube/v3/",Upload="https://www.googleapis.com/upload/youtube/v3/";
  readonly Channel c;readonly IWire wire; readonly CancellationToken cancel;readonly Action save;
  public Api(Channel ch,IWire w,CancellationToken ct,Action persist){c=ch;wire=w;cancel=ct;save=persist;}
@@ -85,7 +87,10 @@ public class Api {
  void Renew(){string old=c.Refresh;Auth.Token(c,wire,cancel);if(old!=c.Refresh)save();}
  public void Delay(int ms){if(cancel.WaitHandle.WaitOne(ms))throw new OperationCanceledException();}
  public Resp Request(string method,string url,byte[] b=null,string type=null,J headers=null,int n=-1,bool retry=true){
-  if(!Trusted(url))throw new Exception("YouTube returned an untrusted upload address. Upload stopped.");
+  Uri endpoint;
+  bool analytics=method=="GET"&&Uri.TryCreate(url,UriKind.Absolute,out endpoint)&&endpoint.Scheme=="https"&&endpoint.IsDefaultPort&&
+   endpoint.UserInfo==""&&endpoint.Host=="youtubeanalytics.googleapis.com"&&endpoint.AbsolutePath=="/v2/reports"&&endpoint.Fragment=="";
+  if(!Trusted(url)&&!analytics)throw new Exception("YouTube returned an untrusted address. Request stopped.");
   bool refreshed=false;
   for(int tries=0;;tries++){
    cancel.ThrowIfCancellationRequested();
@@ -119,6 +124,7 @@ public class Api {
   c.Categories=cats;c.Lists=lists.OrderBy(x=>x.Title).ToList();
  }
  public J Info(Job j){
+  if(j.Owner!=c.Id||String.IsNullOrEmpty(j.Video))throw new Exception("Check the channel and video ID before continuing.");
   J info=null;
   for(int n=0;n<4;n++){
    if(n!=0)Delay(1000<<n);
@@ -126,8 +132,17 @@ public class Api {
    if(info!=null)break;
   }
   if(info==null)throw new Exception("YouTube has not returned the uploaded video yet. Wait and select Resume.");
-  if(Util.Str(Util.Obj(info,"snippet"),"channelId")!=j.Owner)throw new Exception("The video belongs to a different channel. Operation stopped.");
+  if(Util.Str(info,"id")!=j.Video||Util.Str(Util.Obj(info,"snippet"),"channelId")!=j.Owner)throw new Exception("The video ID or channel does not match. Operation stopped.");
   return info;
+ }
+ // Only exact IDs are accepted; missing items remain unverified, never inferred deleted.
+ public Dictionary<string,J> ReadStatuses(IEnumerable<Job> jobs){
+  var batch=jobs.ToArray();
+  if(batch.Length==0||batch.Length>50||batch.Any(x=>x.Owner!=c.Id||String.IsNullOrEmpty(x.Video)))throw new Exception("Check the channel and video IDs.");
+  string ids=String.Join(",",batch.Select(x=>Util.Esc(x.Video)).Distinct());
+  string fields="items(id,snippet(channelId,publishedAt),status(privacyStatus,publishAt,uploadStatus),processingDetails(processingStatus))";
+  var results=Get("videos?part=snippet,status,processingDetails&id="+ids+"&fields="+Util.Esc(fields));
+  return Util.Items(results).ToDictionary(x=>Util.Str(x,"id"),StringComparer.Ordinal);
  }
  public void Playlist(Job j){
   J page=Get("playlistItems?part=id&maxResults=1&videoId="+Util.Esc(j.Video)+"&playlistId="+Util.Esc(j.Playlist));

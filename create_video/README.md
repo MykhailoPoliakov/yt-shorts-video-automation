@@ -27,27 +27,73 @@ From the repository root, use the project's Python:
 - `--text-style classic|podium|rush` overrides the on-screen text style for the
   whole batch. The same option works with `yt-maker` for local clips.
 
-Each video uses its own search and Gemini budget. If a topic runs out of
+Each video uses its own search and review limit, plus a shared
+[daily Gemini budget](../get_data/README.md#local-history-and-daily-budget). If a topic runs out of
 eligible clips, the batch continues. Auto mode tries one round of replacement
 topics for shortfalls (also subject to `-q`). API calls may incur charges.
 Completed videos remain on disk if a later job fails. Check the final count;
 incomplete batches exit with a nonzero status.
 
 New downloads are screened for child suitability and English speech or text.
-Keep the finder output folders to avoid reusing TikTok IDs and identical video
-files across runs. Re-encoded reposts can still slip through. The maker uses
+The finder stores IDs, hashes and sampled visual fingerprints in a local
+registry shared by channel profiles. Re-encoded reposts can still slip through. The maker uses
 completed metadata files to avoid repeating titles, headings and auto topics.
+
+### Pilot profiles and formats
+
+The combined command defaults to a ranked video, complete clips, one segment
+encoder, original audio and no commentary. Its per-run options are:
+
+- `--channel-id ID` records the intended YouTube channel (not the display name).
+  Maker checks the assignment at review. Omit for an unassigned draft.
+  `--plan-id ID` links one video to a planner slot (32 letters or digits);
+  an existing finished bundle for that slot prevents a second generation.
+- `--format ranked` uses the configured count and duration (default five full
+  8–20 s clips, at least 60 s). `--format quick` uses three full 8–18 s clips
+  for a 25–55 s output. `--format story` uses three 8–20 s scenes in order
+  with no ranking. Choose footage that actually forms a coherent story.
+- `--smart-order` sorts ranked/quick clips by estimated action and selects an
+  active thumbnail frame. This heuristic does not remove any footage.
+- `--dynamic` animates graphics. `--workers 1` through `--workers 4` change
+  the number of simultaneous segment encoders, not the sequential video queue.
+- `--normalize` balances sound, `--mute-source` omits source audio.
+  `--narrate` uses a local Windows voice; `--subtitles` shows timed commentary,
+  not a transcription. Online commentary is requested in the metadata call.
+  Review text and timing: AI neither guarantees accuracy nor verifies permissions.
+
+Example from the repository root (replace the destination with your actual channel ID):
+
+```powershell
+.\create_video\.venv\Scripts\python.exe .\create_video\maker.py --channel-id CHANNEL_ID --format quick --normalize --smart-order --workers 2 -- "Roblox obby saves"
+```
+
+### Recover a download or use local recordings
 
 To reuse downloaded clips, run this from the repository root with the original
 theme and the folder containing info.json (replace the example ID). This skips
-TikTok search, deduplication and clip review, but still generates fresh metadata
-with Gemini. Check older folders manually for language and suitability.
+TikTok search and AI clip review, but still generates fresh metadata with Gemini.
+An explicit import permits reuse for editing and recovery. Recorded SHA-256 values
+must still match the files. Check language, source overlap and rights manually.
 
 ```powershell
 py .\create_video\maker.py "Scary Roblox Clips" --from-folder .\get_data\output\tiktok-EXAMPLE
 ```
 
-The result is saved in `output\Scary_Roblox_Clips_<random>\`:
+For a completely local draft with no Gemini or TikTok calls:
+
+```powershell
+.\create_video\.venv\Scripts\python.exe .\create_video\maker.py --offline --from-folder .\recordings --format story --subtitles -- "Roblox last-second saves"
+```
+
+Supply exactly the required number of MP4 files. Without `info.json`, files play
+in alphabetical order; use names such as `01-Start.mp4` and `02-Shortcut.mp4`.
+With a finder manifest, match its original topic exactly. Its first entry
+plays last in a countdown and first in a story, unless smart ordering is on.
+Offline metadata uses the topic; optional commentary uses clip context or
+the label. Check and edit the publication text before confirming in Maker.
+Always put a user-provided topic after a standalone two-dash separator.
+
+The result is saved in a unique output folder, e.g.:
 
 ```text
 Scary_Roblox_Clips_<random>\
@@ -57,17 +103,21 @@ Scary_Roblox_Clips_<random>\
   metadata.json
 ```
 
-`metadata.txt` contains a copyable Gemini-generated YouTube title, description,
+`metadata.txt` contains a copyable YouTube title, description,
 keyword tags, and hashtags. The hashtags are already included in the description.
 `metadata.json` also includes the search theme, on-screen heading, video filename
-and thumbnail filename. The thumbnail is extracted locally from the rendered video.
-Gemini receives the theme, clip labels, short review context and recent titles, headings and themes
+and thumbnail filename. It records a bundle ID, destination, recipe, final SHA-256,
+source directory and per-clip IDs/hashes/attribution, initial unverified rights,
+elapsed time and request usage. Keep this file local; it can contain absolute
+paths. Source IDs for unidentified local files are derived from SHA-256.
+The thumbnail is extracted locally from the rendered video.
+Except in offline mode, Gemini receives the theme, clip labels, short review context and recent titles, headings and themes
 to generate this metadata; it may incur an additional API
 charge. Review the metadata and video, obtain reuse permission, and select the
 audience and visibility yourself before publishing. Maker lists finished videos
 in its queue; selecting one imports its video, thumbnail and metadata for review.
 
-The finder stores its source clips separately in `get_data\output`. It selects
+The finder stores its source clips separately in `get_data\output`. By default it selects
 8–20-second videos and generates one- or two-word titles. It searches until
 five accepted clips reach at least 60 seconds, replacing shorter choices if
 needed. The renderer uses each complete clip. Search uses a dedicated TikTok
@@ -81,8 +131,9 @@ created; already downloaded source clips remain in `get_data\output`.
 ## Render local clips
 
 Make a vertical, ranked video from your own clips. The result uses the original
-clip audio, a colorful title, and a ranking down the left. It does not download
-clips, generate narration, transcribe speech, or upload videos. Use only clips
+clip audio, a colorful title, and a ranking down the left by default. See
+[local rendering options](RENDERING.md) for narration, captions and formats.
+It does not download clips, transcribe speech, or upload videos. Use only clips
 you have permission to publish.
 
 ## Setup (Windows)
@@ -135,7 +186,7 @@ Edit `config.json`:
   Podium and Rush use their own palettes and Windows fonts, falling back to
   `theme.font` if a font is unavailable.
 
-The combined command takes `clip_count` from `get_data\config.json` and uses
+The combined command in ranked mode takes `clip_count` from `get_data\config.json` and uses
 a short English heading based on the chosen clips for the caption. Other video settings come from this
 folder's `config.json`. When present, bundled `tools\ffmpeg.exe` and
 `tools\ffprobe.exe` are used for their default command names; set an explicit

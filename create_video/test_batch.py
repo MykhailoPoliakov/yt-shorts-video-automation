@@ -117,12 +117,72 @@ class BatchTests(unittest.TestCase):
     def test_bad_arguments_do_not_start_search(self):
         with patch.object(maker, "make_short") as make:
             for args in ([], ["--auto", "-c", "0"], ["--auto", "--text-style", "unknown"],
+                         ["x", "--channel-id", "a/b"], ["x", "--workers", "5"],
+                         ["x", "--offline"], ["x", "--smart-order", "--format", "story"],
+                         ["x", "--plan-id", "a" * 32, "-c", "2"], ["x", "--plan-id", "wrong"],
                          ["theme", "--from-folder", "clips", "-c", "2"],
                          ["--auto", "--from-folder", "clips"]):
                 with self.subTest(args=args), self.assertRaises(SystemExit):
                     maker.main(args)
         make.assert_not_called()
         self.request.assert_not_called()
+
+    def test_quick_offline_local_renders_without_search_or_credentials(self):
+        source = self.root / "source folder"
+        source.mkdir()
+        for i in (3, 1, 2):
+            subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                            f"color=c=0x{0x333333 * i:06x}:s=160x240:r=5:d=9",
+                            "-c:v", "libx264", str(source / f"0{i}-Save {i}.mp4")], check=True)
+        args = ["--offline", "--from-folder", str(source), "--format", "quick", "--workers", "2",
+                "--mute-source", "--normalize", "--dynamic", "--subtitles", "--smart-order",
+                "--channel-id", "channel_01", "--plan-id", "a" * 32, "--", "-My Roblox saves"]
+        with patch.object(maker.tiktok_finder, "find_and_download") as search:
+            self.assertEqual(maker.main(args), 0, self.err.getvalue())
+            self.assertEqual(maker.main(args), 1)
+            self.assertIn("already exists", self.err.getvalue())
+        search.assert_not_called()
+        self.request.assert_not_called()
+        reports = list((self.root / "create_video" / "output").glob("*/metadata.json"))
+        self.assertEqual(len(reports), 1)
+        data = json.loads(reports[0].read_text(encoding="utf-8"))
+        self.assertEqual(data["format"], "quick")
+        self.assertAlmostEqual(data["duration_seconds"], 27, delta=.5)
+        self.assertEqual(data["channel_id"], "channel_01")
+        self.assertEqual(data["plan_id"], "a" * 32)
+        self.assertEqual(data["usage"]["ai_calls"], 0)
+        self.assertEqual(data["narration"], ["Save 1", "Save 2", "Save 3"])
+        self.assertTrue(all(s["video_id"].startswith("local:") for s in data["sources"]))
+        self.assertEqual([s["rights"] for s in data["sources"]], ["unverified"] * 3)
+        self.assertEqual(data["video_sha256"], maker.tiktok_finder.fingerprint(
+            reports[0].parent / data["video_file"]))
+        self.assertEqual(len(list(source.iterdir())), 3)
+
+    def test_one_metadata_call_can_supply_story_commentary(self):
+        script = ["A jump starts the race.", "A fall changes the lead.", "The final jump decides it."]
+        self.request.return_value = {"title": "Who keeps the lead?", "caption": "A surprise ending",
+                                     "description": "Crossing the finish line.", "narration": script}
+        data = maker.generate_metadata("Race", ["Jump", "Fall", "Win"], {**self.config, "format": "story"})
+        self.assertEqual(data["narration"], script)
+        self.request.assert_called_once()
+        self.assertIn("not a ranking", self.request.call_args.args[0]["input"][0]["text"])
+        self.request.return_value["narration"] = ["Only one line."]
+        with self.assertRaises(maker.video_finder.FinderError):
+            maker.generate_metadata("Race", ["Jump", "Win"], {**self.config, "narrate": True})
+
+    def test_auto_plan_and_metadata_share_limit_including_retries(self):
+        self.config.update(daily_ai_calls=1, estimated_usd_per_call=.1)
+        (self.root / "get_data" / "config.json").write_text(json.dumps(self.config))
+        with patch.object(maker.video_finder, "gemini_request", maker.tiktok_finder.gemini_request), \
+                patch.object(maker.video_finder, "urlopen", side_effect=TimeoutError()) as send:
+            self.assertEqual(maker.main(["--auto"]), 1)
+            self.assertEqual(maker.main(["--auto"]), 1)
+            send.assert_called_once()
+        report = json.loads((self.root / "get_data" / ".maker" / "usage.json").read_text())
+        self.assertEqual(report["ai_calls"], 1)
+        self.assertEqual(report["failed"], 2)
+        self.assertEqual(report["cost_usd"], .1)
+        self.assertIn("daily_ai_calls", self.err.getvalue())
 
     def test_old_and_duplicate_topics_filtered(self):
         self.request.side_effect = [

@@ -21,7 +21,7 @@ public class Choice {
  public Choice(string id,string title){Id=id;Title=title;}
  public override string ToString(){return Title;}
 }
-public class Channel {
+public partial class Channel {
  public string Profile,PreferredCategory,PreferredList,PreferredZone,PreferredTime,Lang,Targets;public int Lead,Audience,Artificial;public bool Notify;
  public string Alias,Id,Name,Refresh,Client,Secret,Region;
  public List<Choice> Categories=new List<Choice>(),Lists=new List<Choice>();
@@ -29,7 +29,7 @@ public class Channel {
  [ScriptIgnore] public DateTime Until;
  public override string ToString(){return Alias+"  ·  "+Name;}
 }
-public class Job {
+public partial class Job {
  public string Lang,Targets,Created,SourceFile;
  public int Lead;
  public DateTime Starts(){return Mode==0&&Lead>0&&String.IsNullOrEmpty(Video)?Time().AddMinutes(-Lead):DateTime.MinValue;}
@@ -45,7 +45,7 @@ public class Job {
  public DateTime Time(){return DateTime.Parse(When,CultureInfo.InvariantCulture,DateTimeStyles.AdjustToUniversal|DateTimeStyles.AssumeUniversal);}
  public string Plan(){return Mode==0?Local+"  ·  "+When.Substring(11,5)+" UTC":new[]{"","Private","Unlisted","Public"}[Mode];}
 }
-public class Data { public string TranslationKey,StudioKey; public List<Channel> Channels=new List<Channel>();public List<Job> Jobs=new List<Job>(); }
+public partial class Data { public string TranslationKey,StudioKey; public List<Channel> Channels=new List<Channel>();public List<Job> Jobs=new List<Job>(); }
 public static class Util {
  public static string DisplayState(string state){
   switch(state){
@@ -100,7 +100,9 @@ public static class Util {
   if(String.IsNullOrWhiteSpace(j.Category))throw new Exception("Select a category.");
   if(j.Audience!="yes"&&j.Audience!="no")throw new Exception("Select whether this video is made for kids.");
   if(j.Mode<0||j.Mode>3)throw new Exception("Select visibility.");
-  if(!j.FinalSent)CheckTime(j);
+  if(!j.FinalSent||String.IsNullOrEmpty(j.Video))CheckTime(j);
+  if(String.IsNullOrEmpty(j.Video)&&String.IsNullOrEmpty(j.Session)&&(j.Bytes!=0||j.FinalSent||!String.IsNullOrEmpty(j.PriorWhen)))
+   throw new Exception("Incomplete recovery data. Check YouTube Studio before uploading again.");
   if(String.IsNullOrEmpty(j.Video)){
    if(!File.Exists(j.File))throw new Exception("Video file not found. Restore it to its original location.");
    Mime(j.File);var fi=new FileInfo(j.File);
@@ -125,17 +127,39 @@ public static class Util {
 }
 public sealed class Vault {
  public readonly string FileName;
+ public string BackupName { get {return FileName+".bak";} }
+ public bool Recovered {get;private set;}
  public Vault(string dir){Directory.CreateDirectory(dir);FileName=Path.Combine(dir,"channels.bin");}
+ static Data Read(string file){
+  var b=ProtectedData.Unprotect(File.ReadAllBytes(file),null,DataProtectionScope.CurrentUser);
+  var data=new JavaScriptSerializer(){MaxJsonLength=32000000}.Deserialize<Data>(Encoding.UTF8.GetString(b));
+  if(data==null||data.Jobs==null||data.Channels==null)throw new InvalidDataException("Invalid Maker vault.");
+  return data;
+ }
  public Data Load(){
-  if(!File.Exists(FileName))return new Data();
-  var b=ProtectedData.Unprotect(File.ReadAllBytes(FileName),null,DataProtectionScope.CurrentUser);
-  return new JavaScriptSerializer(){MaxJsonLength=32000000}.Deserialize<Data>(Encoding.UTF8.GetString(b));
+  Recovered=false;
+  if(!File.Exists(FileName)&&!File.Exists(BackupName))return new Data();
+  try{return Read(FileName);}
+  catch(Exception e){
+   if(!(e is CryptographicException||e is InvalidDataException||e is FileNotFoundException||e is ArgumentException||e is InvalidOperationException)||!File.Exists(BackupName))throw;
+   var backup=Read(BackupName);
+   foreach(var job in backup.Jobs.Where(x=>!x.Committed)){
+    job.RecoveryHold=true;job.State="На паузе";
+    job.Note="Recovered from backup. Check Studio for later uploads before resuming.";
+   }
+   Recovered=true;
+   return backup;
+  }
  }
  public void Save(Data d){
   var b=ProtectedData.Protect(Encoding.UTF8.GetBytes(Util.Json(d)),null,DataProtectionScope.CurrentUser);
-  var temp=FileName+".tmp";
-  using(var f=new FileStream(temp,FileMode.Create,FileAccess.Write,FileShare.None)){f.Write(b,0,b.Length);f.Flush(true);}
-  if(File.Exists(FileName))File.Replace(temp,FileName,null);else File.Move(temp,FileName);
+  var temp=FileName+"."+Guid.NewGuid().ToString("N")+".tmp";
+  try{
+   using(var f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){f.Write(b,0,b.Length);f.Flush(true);}
+   // Never replace a known-good backup with a corrupt primary.
+   if(File.Exists(FileName))File.Replace(temp,FileName,Recovered?null:BackupName);else File.Move(temp,FileName);
+   Recovered=false;
+  }finally{if(File.Exists(temp))File.Delete(temp);}
  }
 }
 public sealed class Resp {

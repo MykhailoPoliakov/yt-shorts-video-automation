@@ -11,6 +11,13 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
+if __package__:
+    from . import ledger
+else:
+    import ledger
+
+FinderError = ledger.FinderError
+
 
 ROOT = Path(__file__).resolve().parent
 API_URL = "https://www.googleapis.com/youtube/v3/"
@@ -22,10 +29,6 @@ COMPILATION = re.compile(
     r"top\s*(?:\d+|ten|five|three)|try\s+not\s+to\s+laugh)\b",
     re.IGNORECASE,
 )
-
-
-class FinderError(Exception):
-    pass
 
 
 def get_api_key(name="YOUTUBE_API_KEY"):
@@ -89,7 +92,21 @@ def load_config(path):
         raise FinderError("max_tiktok_scrolls must be an integer between 0 and 200.")
     if not isinstance(config.get("gemini_model"), str) or not re.fullmatch(r"[a-zA-Z0-9._-]+", config["gemini_model"]):
         raise FinderError("gemini_model must be a model ID.")
+    ledger.validate_budget(config)
+    if type(config.get("visual_dedup", True)) is not bool:
+        raise FinderError("visual_dedup must be true or false.")
     return config
+
+
+def api_error(error, api_key):
+    """Keep remote failures readable without logging API credentials or entire responses."""
+    try:
+        message = json.load(error)["error"]["message"]
+    except (ValueError, KeyError, TypeError, OSError):
+        message = None
+    if isinstance(message, str) and message.strip():
+        return " ".join(message.replace(api_key, "[redacted]").split())[:500]
+    return "No details provided."
 
 
 def youtube_request(endpoint, params, api_key):
@@ -99,11 +116,7 @@ def youtube_request(endpoint, params, api_key):
         with urlopen(request, timeout=30) as response:
             data = json.load(response)
     except HTTPError as error:
-        try:
-            details = json.load(error).get("error", {}).get("message", "")
-        except (ValueError, OSError):
-            details = ""
-        details = details.replace(api_key, "[redacted]") if details else "No details provided."
+        details = api_error(error, api_key)
         raise FinderError(f"YouTube API returned HTTP {error.code}: {details}") from error
     except (URLError, TimeoutError, OSError) as error:
         raise FinderError(f"Could not reach YouTube API: {error.reason if isinstance(error, URLError) else error}") from error
@@ -259,15 +272,12 @@ def gemini_request(body, api_key):
     request = Request(GEMINI_URL, data=json.dumps(body).encode("utf-8"), headers={
         "x-goog-api-key": api_key, "Content-Type": "application/json", "Accept": "application/json",
     })
+    ledger.reserve_call()
     try:
         with urlopen(request, timeout=180) as response:
             data = json.load(response)
     except HTTPError as error:
-        try:
-            details = json.load(error).get("error", {}).get("message", "")
-        except (ValueError, OSError):
-            details = ""
-        details = details.replace(api_key, "[redacted]") if details else "No details provided."
+        details = api_error(error, api_key)
         raise FinderError(f"Gemini returned HTTP {error.code}: {details}") from error
     except (URLError, TimeoutError, OSError) as error:
         raise FinderError(f"Could not reach Gemini: {error.reason if isinstance(error, URLError) else error}") from error
@@ -377,16 +387,17 @@ def main(argv=None):
         gemini_key = get_api_key("GEMINI_API_KEY")
         if not gemini_key:
             raise FinderError("Set GEMINI_API_KEY in .env or the environment; see README.md.")
-        now = datetime.now(timezone.utc)
-        found = find_candidates(theme.strip(), config, api_key, now)
-        candidates = select_reviewed_candidates(found, theme.strip(), config, gemini_key)
-        if len(candidates) < config["clip_count"]:
-            raise FinderError(
-                f"Only {len(candidates)} candidates passed; need {config['clip_count']}. "
-                "No links file was created. Adjust filters or search pages."
-            )
-        output = write_links(candidates, ROOT / "output")
-    except (FinderError, OSError, json.JSONDecodeError) as error:
+        with ledger.attempt(ROOT, config, "search"):
+            now = datetime.now(timezone.utc)
+            found = find_candidates(theme.strip(), config, api_key, now)
+            candidates = select_reviewed_candidates(found, theme.strip(), config, gemini_key)
+            if len(candidates) < config["clip_count"]:
+                raise FinderError(
+                    f"Only {len(candidates)} candidates passed; need {config['clip_count']}. "
+                    "No links file was created. Adjust filters or search pages."
+                )
+            output = write_links(candidates, ROOT / "output")
+    except (FinderError, OSError, json.JSONDecodeError, UnicodeError) as error:
         print(f"Error: {error}", file=sys.stderr)
         return 1
     for number, candidate in enumerate(candidates, 1):

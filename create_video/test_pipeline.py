@@ -74,8 +74,14 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(result.parent.name, result.stem)
         self.assertEqual({path.name for path in result.parent.iterdir()},
                          {result.name, "thumbnail.jpg", "metadata.json", "metadata.txt"})
-        self.assertEqual(json.loads((result.parent / "metadata.json").read_text(encoding="utf-8")),
-                         {"video_file": result.name, "thumbnail_file": "thumbnail.jpg", **metadata})
+        actual = json.loads((result.parent / "metadata.json").read_text(encoding="utf-8"))
+        for field, value in {"video_file": result.name, "thumbnail_file": "thumbnail.jpg", **metadata}.items():
+            self.assertEqual(actual[field], value)
+        self.assertEqual([r["filename"] for r in actual["sources"]], ["2.mp4", "1.mp4"])
+        self.assertEqual(actual["text_style"], "rush")
+        self.assertEqual(actual["usage"]["ai_calls"], 0)
+        self.assertIsNone(actual["usage"]["cost_usd"])
+        self.assertEqual(actual["video_sha256"], maker.tiktok_finder.fingerprint(result))
         self.assertEqual((result.parent / "metadata.txt").read_text(encoding="utf-8"),
                          "Title:\nScary Clips\n\nDescription:\nScary moments.\n\n#Shorts\n\nTags:\nscary clips\n")
         self.assertEqual(list(result.parent.parent.iterdir()), [result.parent])
@@ -188,7 +194,7 @@ class PipelineTests(unittest.TestCase):
                 patch.object(maker, "generate_metadata", return_value={
                     "caption": "Who Got Away?", "title": "Title", "description": "Description", "tags": ["tag"], "hashtags": ["#Shorts"],
                 }), \
-                patch.object(maker.uuid, "uuid4") as random_id, \
+                patch.object(maker.ledger.uuid, "uuid4") as random_id, \
                 patch.object(maker.tiktok_finder, "video_duration", return_value=80), \
                 patch.object(maker, "create_thumbnail", side_effect=lambda video, output, *args: output.write_bytes(b"image")), \
                 patch.object(maker.yt_maker, "make_video", side_effect=render):
@@ -222,6 +228,9 @@ class PipelineTests(unittest.TestCase):
         (folder / "1.mp4").touch()
         for item in (
             {"filename": "..\\outside.mp4", "title": "Title"},
+            {"filename": "1.mp4:stream.mp4", "title": "Title"},
+            {"filename": "1.mp4", "title": "Title", "sha256": "wrong"},
+            {"filename": "1.mp4", "title": "Title", "url": "file:///unsafe"},
             {"filename": "1.mp4", "title": ""},
             {"filename": "missing.mp4", "title": "Title"},
         ):
@@ -229,6 +238,18 @@ class PipelineTests(unittest.TestCase):
             (folder / "info.json").write_text(json.dumps(info), encoding="utf-8")
             with self.assertRaises(maker.yt_maker.MakerError):
                 maker.load_finder_clips(folder, "Scary Roblox Clips", 1)
+
+    def test_story_uses_manifest_chronology_and_keeps_source_identity(self):
+        folder, info = self.bundle(3)
+        for i, record in enumerate(info["videos"]):
+            (folder / record["filename"]).write_bytes(bytes([i]))
+            record.update(author=f"author{i}", url=f"https://www.tiktok.com/@author{i}/video/{i}",
+                          video_id=str(i))
+        (folder / "info.json").write_text(json.dumps(info), encoding="utf-8")
+        rows = maker.source_records(folder, "Scary Roblox Clips", 3, story=True)
+        self.assertEqual([r["video_id"] for r in rows], ["0", "1", "2"])
+        self.assertEqual([r["author"] for r in rows], ["author0", "author1", "author2"])
+        self.assertEqual(rows[1]["url"], info["videos"][1]["url"])
 
     def test_finder_failure_never_renders(self):
         self.configure(5)

@@ -13,5 +13,9 @@
   "max_tiktok_scrolls": 40,
   "max_clips_per_channel": 1,
   "gemini_model": "gemini-helium",
-  "max_ai_reviews": 60
+  "max_ai_reviews": 60,
+  "daily_ai_calls": 600,
+  "estimated_usd_per_call": null,
+  "daily_budget_usd": null,
+  "visual_dedup": true
 }

@@ -59,7 +59,7 @@ into a new folder under `output`, containing
 {
   "search_title": "scary roblox moments",
   "videos": [
-    {"filename": "1.mp4", "title": "Quick Escape", "context": "A player escapes a monster.", "video_id": "123456789", "sha256": "..."}
+    {"filename": "1.mp4", "title": "Quick Escape", "context": "A player escapes a monster.", "video_id": "123456789", "sha256": "...", "author": "example", "url": "https://www.tiktok.com/@example/video/123456789", "rights": "unverified"}
   ]
 }
 ```
@@ -70,10 +70,10 @@ continues after selecting five if their combined length is below the
 needed. It checks the rendered video's duration before publishing the bundle.
 The finder
 prefers H.264 and produces compatible H.264/AAC MP4 files, converting when
-needed. It does not save links or screenshots, and it does not trim videos.
-The finder reads previous bundles to skip used video IDs before downloading
-and byte-identical copies before Gemini review. For legacy bundles it computes
-hashes from the saved MP4s. Keep these bundles to preserve the exclusion history.
+needed. Canonical source URLs and creator handles are stored for manual
+review and attribution, not proof of permission. It does not trim videos.
+The finder skips used video IDs before downloading, then checks byte hashes and
+sampled visual similarity before Gemini review. See the shared ledger below.
 Individual unavailable downloads are skipped (use `-v` for details). If too few clips
 pass or review fails, no completed output folder is created. Existing outputs
 are not overwritten or removed. TikTok can restrict downloads. The search
@@ -95,6 +95,39 @@ results are exhausted or the search or review limits are reached.
 
 AI can miss reactions or misunderstand the footage and cannot establish
 ownership or permission. Manually watch the videos and get permission before reuse.
+
+## Local history and daily budget
+
+The two finder commands and the combined Maker share `get_data/.maker/` in this
+checkout. Keep this ignored folder private and backed up. One generator at a
+time may access the persistent browser, ledger and staging area. A stopped
+process releases its lock; the next attempt marks interrupted work as failed.
+When staging the next output, only marked, abandoned temporary folders of failed
+attempts are removed. Completed source and render bundles are never purged.
+
+- `ledger.sqlite` holds attempt outcomes, request reservations, source IDs, SHA-256
+  and sampled visual fingerprints across all channels. On the first search after
+  upgrading, existing TikTok manifests and legacy clips are indexed. Keep old
+  source folders until this has happened. Explicit local recovery may reuse a clip.
+- `visual_dedup` (default `true`) compares gradients and brightness of five
+  evenly spaced frames. This helps detect transcodes; it can miss edits, offsets
+  or near-static clips, or mistakenly skip similar gameplay. If visual sampling
+  fails, exact ID and byte checks still apply. Set to `false` for exact checks only.
+- `daily_ai_calls` defaults to 600 requests per computer-local calendar day.
+  Set it to 0 to deny Gemini requests. This is separate from the per-search
+  `max_ai_reviews`. Planning, labels, retries, reviews, metadata and failed
+  requests all count. Reservations are recorded before sending; timeouts count.
+- `estimated_usd_per_call` and `daily_budget_usd` default to `null`. Set a
+  positive estimate from your own billing data before enabling the USD cap.
+  Example: `0.02` per request and `2.00` per day allows up to 100 such requests,
+  subject to the call limit. These are sample estimates, **not Gemini prices**
+  or a provider-enforced billing ceiling. Actual usage varies by media and model.
+  Earlier unpriced calls today use the current rate for cap checks only.
+- `usage.json` is an atomic dashboard snapshot for the current local day as
+  of the last attempt. `cost_usd` is null when price information is missing.
+  Batch planning is a separate attempt. The individual render's `metadata.json`
+  excludes costs of other attempts; include failed and planning calls when
+  measuring total spend per approved video.
 
 ## YouTube: setup
 

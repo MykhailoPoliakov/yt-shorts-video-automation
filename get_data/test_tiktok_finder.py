@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,7 +20,7 @@ class TikTokFinderTests(unittest.TestCase):
         self.config = load_config(Path(__file__).with_name("config.json"))
         self.config.update({"clip_count": 1, "search_pages": 1, "tiktok_search_limit": 1,
                             "min_video_seconds": 1, "max_clip_seconds": 15, "tiktok_max_clip_seconds": 15,
-                            "max_tiktok_scrolls": 0})
+                            "max_tiktok_scrolls": 0, "visual_dedup": False})
 
     def test_search_canonicalizes_deduplicates_and_broadens(self):
         batches = [
@@ -319,8 +320,10 @@ class TikTokFinderTests(unittest.TestCase):
                         "accepted": True, "reason": "gameplay", "title": "Hallway",
                     }) as review:
                 one = finder.find_and_download("theme", self.config)
+                self.assertEqual((one / "1.mp4").read_bytes(), b"first")
+                shutil.rmtree(one)
+                shutil.rmtree(old)
                 two = finder.find_and_download("theme", self.config)
-            self.assertEqual((one / "1.mp4").read_bytes(), b"first")
             self.assertEqual((two / "1.mp4").read_bytes(), b"new")
             self.assertEqual(downloads, [0, 1, 0, 2, 3])
             self.assertEqual(review.call_count, 2)
@@ -349,6 +352,30 @@ class TikTokFinderTests(unittest.TestCase):
                     finder.find_and_download("theme", config)
             self.assertEqual(page.goto.call_count, 1)
             self.assertEqual(list((root / "output").iterdir()), [])
+
+    def test_visual_duplicate_skips_paid_review_even_if_id_and_bytes_differ(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            candidates = [{"url": f"https://www.tiktok.com/@a/video/{i}", "channel": "a"} for i in (1, 2)]
+
+            def download(items, output, *args, **kwargs):
+                output.mkdir()
+                (output / "1.mp4").write_bytes(items[0]["url"].encode())
+
+            with patch.object(finder, "ROOT", root), patch.object(finder, "get_api_key", return_value="key"), \
+                    patch.object(finder, "search_candidates", side_effect=lambda *a: (c for c in candidates)), \
+                    patch.object(finder, "download_tiktok_videos", side_effect=download), \
+                    patch.object(finder, "video_duration", return_value=12), \
+                    patch.object(finder.similarity, "visual_key", return_value="ae" * 45), \
+                    patch.object(finder, "review_video", return_value={
+                        "accepted": True, "reason": "gameplay", "title": "Hallway",
+                    }) as review:
+                config = {**self.config, "visual_dedup": True}
+                first = finder.find_and_download("theme", config)
+                shutil.rmtree(first)
+                with self.assertRaises(finder.NotEnoughClips):
+                    finder.find_and_download("theme", config)
+            review.assert_called_once()
 
     def test_replaces_shorter_accepted_clips_until_target_duration_is_met(self):
         config = {**self.config, "clip_count": 2, "min_video_seconds": 30, "tiktok_max_clip_seconds": 20}
@@ -483,6 +510,7 @@ class TikTokFinderTests(unittest.TestCase):
             details = json.loads((output[0] / "info.json").read_text(encoding="utf-8"))
             self.assertEqual(details, {"search_title": self.config["theme"], "videos": [
                 {"filename": "1.mp4", "title": "Scary Hallway", "context": "gameplay", "video_id": "2",
+                 "author": "b", "url": candidates[1]["url"], "rights": "unverified",
                  "sha256": finder.fingerprint(output[0] / "1.mp4")},
             ]})
             self.assertEqual(download.call_count, 2)
@@ -663,6 +691,7 @@ class TikTokFinderTests(unittest.TestCase):
             info = json.loads((output / "info.json").read_text(encoding="utf-8"))
             self.assertEqual(info, {"search_title": "scary roblox", "videos": [
                 {"filename": f"{i}.mp4", "title": f"Title {i}", "context": "", "video_id": str(i),
+                 "author": "a", "url": f"https://www.tiktok.com/@a/video/{i}", "rights": "unverified",
                  "sha256": finder.fingerprint(output / f"{i}.mp4")} for i in range(1, 6)
             ]})
             for item in info["videos"]:

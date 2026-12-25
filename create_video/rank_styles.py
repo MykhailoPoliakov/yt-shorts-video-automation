@@ -194,6 +194,38 @@ def _rankings(draw, w, h, header, names, playing, podium, fallback, show_names):
                     max(1, round(stroke * 0.8)), (0, 0, 0, 190))
 
 
+def _story(draw, w, h, config, names, playing, fallback):
+    """A forward-moving chapter header; no leaderboard over the action."""
+    background, accent = {
+        "classic": ("#15151E", config["theme"]["title_colors"][-1]),
+        "rush": ("#17181B", "#FFE52A"),
+        "podium": ("#09132F", "#38E9FF"),
+    }[config.get("text_style", "classic")]
+    draw.rectangle((0, 0, w - 1, h - 1), fill=background)
+    pad = w * .045
+    step = (w - 2 * pad + .012 * w) / len(names)
+    for i in range(len(names)):
+        x = pad + i * step
+        draw.rounded_rectangle((x, h * .07, x + step - .012 * w, h * .09), radius=h * .01,
+                               fill=accent if i <= playing else "#45475C")
+    badge = _font("arialbd.ttf", fallback, min(w * .045, h * .14))
+    count = f"{playing + 1:02d} / {len(names):02d}"
+    badge_width = badge.getlength(count) + badge.size
+    draw.rounded_rectangle((pad, h * .16, pad + badge_width, h * .36), radius=h * .06, fill=accent)
+    _center(draw, pad + badge_width / 2, h * .26, count, badge, "#0E1020")
+    if config["show_clip_names"]:
+        label = " ".join(names[playing].split()).upper()
+        start = pad + badge_width + w * .03
+        font = _fit(label, badge, w - pad - start)
+        _center(draw, start + font.getlength(label) / 2, h * .26, label, font, accent)
+    title = _font("ariblk.ttf", fallback, h * .26)
+    lines = _headline(config["caption"], title, w - 2 * pad)
+    title = _fit(max(lines, key=title.getlength), title, w - 2 * pad)
+    for i, line in enumerate(lines):
+        y = (.675 + .27 * (i - (len(lines) - 1) / 2)) * h
+        _center(draw, w / 2, y, line, title, "white")
+
+
 def draw_overlay(config, header, names, playing):
     # Supersample the vector details and angled type on phone-sized renders.
     width, height = config["width"], config["height"]
@@ -202,12 +234,15 @@ def draw_overlay(config, header, names, playing):
     image = Image.new("RGBA", (w, h))
     draw = ImageDraw.Draw(image)
     fallback = config["theme"]["font"]
-    style = config["text_style"]
-    if style == "podium":
+    style = config.get("text_style", "classic")
+    if config.get("format") == "story":
+        _story(draw, w, header, config, names, playing, fallback)
+    elif style == "podium":
         _podium_header(draw, w, header, config["caption"], len(names), fallback)
     elif style == "rush":
         _rush_header(image, draw, w, header, config["caption"], len(names) - playing, len(names), fallback)
     else:
         raise ValueError("Unknown text style.")
-    _rankings(draw, w, h, header, names, playing, style == "podium", fallback, config["show_clip_names"])
+    if config.get("format") != "story":
+        _rankings(draw, w, h, header, names, playing, style == "podium", fallback, config["show_clip_names"])
     return image.resize((width, height), Image.Resampling.LANCZOS) if scale > 1 else image
