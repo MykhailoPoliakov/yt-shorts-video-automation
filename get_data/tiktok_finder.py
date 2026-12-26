@@ -18,11 +18,11 @@ from urllib.parse import urlencode, urljoin, urlsplit
 
 if __package__:
     from . import ledger, similarity
-    from .video_finder import FinderError, ROOT, console_text, gemini_request, get_api_key, load_config
+    from .video_finder import FinderError, MAKER_KEY, ROOT, console_text, ai_request, get_api_key, load_config
 else:
     import ledger
     import similarity
-    from video_finder import FinderError, ROOT, console_text, gemini_request, get_api_key, load_config
+    from video_finder import FinderError, MAKER_KEY, ROOT, console_text, ai_request, get_api_key, load_config
 
 
 VIDEO_PATH = re.compile(r"^/@([A-Za-z0-9._-]+)/video/(\d+)$")
@@ -31,7 +31,7 @@ log.addHandler(logging.NullHandler())
 
 
 def english_text(value):
-    """Script check in addition to Gemini's language classification."""
+    """Script check in addition to AI's language classification."""
     return (isinstance(value, str) and bool(re.search("[A-Za-z]", value))
             and all(not c.isalpha() or c.isascii() for c in value))
 
@@ -103,7 +103,7 @@ def generate_search_queries(theme, count, config, api_key, excluded=()):
         f"{json.dumps(theme, ensure_ascii=False)}. Do not repeat these previous searches: "
         f"{json.dumps(sorted(excluded), ensure_ascii=False)}."
     )
-    result = gemini_request({
+    result = ai_request({
         "model": config["gemini_model"],
         "input": [{"type": "text", "text": prompt}],
         "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
@@ -115,7 +115,7 @@ def generate_search_queries(theme, count, config, api_key, excluded=()):
         and not any(char in query for char in "\r\n")
         for query in queries
     ):
-        raise FinderError("Gemini returned invalid search phrases.")
+        raise FinderError("AI returned invalid search phrases.")
     return [query.strip() for query in queries if english_text(query)]
 
 
@@ -285,7 +285,7 @@ def suitable_review(review):
 
 
 def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
-    # Keep the entire inline request below Gemini's 20 MB recommendation.
+    # Keep the entire inline request below AI's 20 MB recommendation.
     max_bytes = 14 * 1024 * 1024
     if path.stat().st_size > max_bytes:
         proxy = path.with_name("review-proxy.mp4")
@@ -301,10 +301,10 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
         except FileNotFoundError as error:
             raise FinderError("ffmpeg not found. Install FFmpeg and add it to PATH.") from error
         except subprocess.CalledProcessError as error:
-            raise FinderError(f"Could not prepare video for Gemini: {error.stderr.strip()}") from error
+            raise FinderError(f"Could not prepare video for AI: {error.stderr.strip()}") from error
         path = proxy
         if path.stat().st_size > max_bytes:
-            raise FinderError("Video is too large for Gemini's inline review after compression.")
+            raise FinderError("Video is too large for AI's inline review after compression.")
     language = {"type": "string", "enum": ["english", "none", "other", "mixed", "unknown"]}
     schema = {
         "type": "object",
@@ -348,10 +348,10 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
         "store": False,
     }
     for attempt in range(2):
-        result = gemini_request(body, api_key)
+        result = ai_request(body, api_key)
         if (type(result.get("accepted")) is not bool or not isinstance(result.get("reason"), str)
                 or not result["reason"].strip() or not isinstance(result.get("title"), str)):
-            raise FinderError("Gemini returned an incomplete video review.")
+            raise FinderError("AI returned an incomplete video review.")
         if not suitable_review(result):
             return {**result, "accepted": False, "reason": "English or child-safety check failed.", "title": ""}
         if not result["accepted"]:
@@ -364,7 +364,7 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
         if attempt == 0:
             log.info("Retrying clip label")
             content[0]["text"] = prompt + " The title must contain only one or two words."
-    raise VideoFiltered("Gemini did not return a valid one- or two-word title after retrying.")
+    raise VideoFiltered("AI did not return a valid one- or two-word title after retrying.")
 
 
 def compatible_video(path, ffprobe="ffprobe"):
@@ -538,7 +538,7 @@ def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
 def _find(theme, config, ffmpeg, ffprobe, job):
     if not theme.strip():
         raise FinderError("Theme must not be empty.")
-    api_key = get_api_key("GEMINI_API_KEY")
+    api_key = MAKER_KEY or get_api_key("GEMINI_API_KEY")
     if not api_key:
         raise FinderError("Set GEMINI_API_KEY in get_data\\.env or the environment; see README.md.")
     target = config.get("min_video_seconds", 1)

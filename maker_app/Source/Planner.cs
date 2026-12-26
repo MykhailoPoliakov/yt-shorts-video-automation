@@ -105,7 +105,7 @@ public partial class MainUI {
   L("Heading").Text="Content planner";
   var host=E<StackPanel>("PlannerPage");host.Children.Clear();
   Text(host,"Drafts only. Times use the channel’s time zone. Creating a plan does not generate or publish videos.");
-  if(!data.Channels.Any()){Btn(host,"Connect channel",()=>Page("Accounts"),true);return;}
+  if(!data.Channels.Any()){Btn(host,"Connect channel",OpenChannelLogin,true);return;}
   if(!data.Channels.Any(c=>c.Id==planOwner))planOwner="";
   var row=new WrapPanel{Margin=new Thickness(0,8,0,14)};host.Children.Add(row);
   var pick=new ComboBox{Width=240,SelectedValuePath="Id",ItemsSource=new[]{new Choice("","All channels")}.Concat(data.Channels.Select(c=>new Choice(c.Id,c.ToString()))).ToArray(),SelectedValue=planOwner,Margin=new Thickness(0,6,8,0)};

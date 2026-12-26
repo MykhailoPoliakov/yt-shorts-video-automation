@@ -24,7 +24,10 @@ py .\create_video\maker.py "Scary Roblox Clips"
 py .\create_video\maker.py --auto -c 8 -q
 ```
 
-Add `GEMINI_API_KEY=your-key` to `get_data\.env` before running. The finder
+For the standalone CLI above, add `GEMINI_API_KEY=your-key` to `get_data\.env`
+before running. The desktop Maker instead uses GPT-6.3 Astra: save your OpenAI
+API key in **Settings** and try **Channels → Generate kit** for channel branding.
+The finder
 starts a dedicated TikTok browser in the background. Use `-b` for a visible
 window and `-v` for detailed logs. See [batch options](create_video/README.md#find-clips-and-render).
 If TikTok asks, sign in or complete its

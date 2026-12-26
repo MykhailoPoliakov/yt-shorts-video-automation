@@ -19,7 +19,8 @@ public partial class MainUI {
  bool Checked(string name){return E<CheckBox>(name).IsChecked==true;}
  string Voice {get{return C("Voice").SelectedIndex>0?((Choice)C("Voice").SelectedItem).Id:null;}}
  bool Effects {get{return Checked("Burn")||Voice!=null;}}
- string CloudKey {get{return Checked("UseAI")?data.StudioKey:null;}}
+ string astraKey;
+ string CloudKey {get{return Checked("UseAI")?astraKey:null;}}
 
  void Stage(bool publish){
   posting=publish;
@@ -70,12 +71,8 @@ public partial class MainUI {
   On("StopMedia",()=>{if(media!=null)media.Cancel();});
   On("RefreshDesc",()=>GenerateText(false));
   On("WriteScript",()=>GenerateText(true));
-  On("SaveAI",()=>{
-   var field=E<PasswordBox>("AIKey");string key=field.Password.Trim();
-   if(key.Length<20||key.Any(Char.IsWhiteSpace))throw new Exception("Check the OpenAI API key.");
-   data.StudioKey=key;Save();field.Clear();UpdateKey();
-  });
-  On("ClearAI",()=>{data.StudioKey=null;Save();E<PasswordBox>("AIKey").Clear();UpdateKey();});
+  On("SaveAI",()=>SaveAstraKey(E<PasswordBox>("AIKey").Password));
+  On("ClearAI",()=>{if(Ask("Remove the OpenAI key from Maker?"))SaveAstraKey(null);});
   UpdateKey();
   MediaState(false,"Up to 3 minutes · MP4");
   Win.Closed+=(s,e)=>{if(media!=null)media.Cancel();};
@@ -93,11 +90,24 @@ public partial class MainUI {
   }catch(Exception e){Notice(Util.Friendly(e),true);}
   finally{B("Listen").IsEnabled=true;}
  }
+ void SaveAstraKey(string key){
+  ApiKeyFile.OpenAI.Write(makerEnv,key);
+  if(data.StudioKey!=null){data.StudioKey=null;Save();}
+  E<PasswordBox>("AIKey").Clear();Show("Notice",false);UpdateKey();
+ }
  void UpdateKey(){
-  bool has=!String.IsNullOrEmpty(data.StudioKey);
+  string error=null;
+  try{astraKey=ApiKeyFile.OpenAI.Read(makerEnv);}
+  catch(Exception e){astraKey=null;error=Util.Friendly(e);}
+  bool legacy=error==null&&String.IsNullOrEmpty(astraKey)&&!String.IsNullOrEmpty(data.StudioKey);
+  if(legacy)astraKey=data.StudioKey;
+  bool has=!String.IsNullOrEmpty(astraKey);
   if(!has)E<CheckBox>("UseAI").IsChecked=false;
   E<CheckBox>("UseAI").IsEnabled=has&&media==null;
-  L("AIStatus").Text=has?"Key saved for this Windows user.":"Without a key, transcription and draft text remain local.";
+  L("AIStatus").Text=error??(legacy?"Using your previous Windows key. Paste it again to save it to .env.":
+    has?"OpenAI key loaded from .env.":"Add an OpenAI API key to use Astra.");
+  B("BrandSettings").Content=has?"OpenAI key  ›":"Add OpenAI key  ›";
+  if(inputFolder==null)L("InputBundle").Text=has?"Source: TikTok + Astra 6.3":"Source: TikTok · Add OpenAI key in Settings";
   B("RefreshDesc").Content=has?"AI description":"From transcript";
   B("WriteScript").Content=has?"AI script":"Connect AI";
  }
@@ -150,7 +160,7 @@ public partial class MainUI {
   MediaState(false,"Up to 3 minutes · MP4");
  }
  void MediaState(bool active,string status){
-  E<CheckBox>("UseAI").IsEnabled=!active&&!String.IsNullOrEmpty(data.StudioKey);
+  E<CheckBox>("UseAI").IsEnabled=!active&&!String.IsNullOrEmpty(astraKey);
   Show("ApplyClip",!active&&studio==null&&videoFile!=null&&revise==null);
   Show("StopMedia",active);Show("MediaProgress",active);
   foreach(string id in new[]{"WriteScript","RefreshDesc","ClipControls","Lang","SaveAI","ClearAI","ChannelPick"})
@@ -220,7 +230,7 @@ public partial class MainUI {
  }
  async void GenerateText(bool narration){
   if(media!=null||revise!=null)return;
-  string key=data.StudioKey;
+  string key=astraKey;
   if(narration&&String.IsNullOrEmpty(key)){Page("Setup");E<PasswordBox>("AIKey").Focus();return;}
   if(studio==null){Notice("Select and refresh a video.",true);return;}
   var field=T(narration?"Script":"Desc");string before=field.Text;

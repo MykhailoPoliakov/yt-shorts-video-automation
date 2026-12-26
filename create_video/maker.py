@@ -109,7 +109,7 @@ def clean_tags(values, *, hashtags=False):
 
 
 def generate_metadata(theme, clip_titles, config, clip_contexts=()):
-    api_key = video_finder.get_api_key("GEMINI_API_KEY")
+    api_key = video_finder.MAKER_KEY or video_finder.get_api_key("GEMINI_API_KEY")
     if not api_key:
         raise video_finder.FinderError("Set GEMINI_API_KEY in get_data\\.env or the environment.")
     recent = ideas.history(ROOT / "create_video" / "output")
@@ -161,7 +161,7 @@ def generate_metadata(theme, clip_titles, config, clip_contexts=()):
         f"Creative seed (do not print): {secrets.token_hex(4)}."
     )
     for _ in range(3):
-        result = video_finder.gemini_request({
+        result = video_finder.ai_request({
             "model": config["gemini_model"],
             "input": [{"type": "text", "text": prompt}],
             "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
@@ -185,13 +185,13 @@ def generate_metadata(theme, clip_titles, config, clip_contexts=()):
         prompt += (f" Replace invalid or repeated title/heading {json.dumps([title, caption])}. "
                    "Choose a different action. English only, short title and 3-6 word heading.")
     else:
-        raise video_finder.FinderError("Gemini did not produce a fresh English title and heading.")
+        raise video_finder.FinderError("AI did not produce a fresh English title and heading.")
     tags = clean_tags(result.get("tags")) or clean_tags([theme, *clip_titles]) or ["Shorts"]
     generated = clean_tags(result.get("hashtags"), hashtags=True)
     hashtags = ["#Shorts"] + [tag for tag in generated if tag.casefold() != "#shorts"][:3]
     description = f"{description}\n\n{' '.join(hashtags)}"
     if len(description) > 5000:
-        raise video_finder.FinderError("Gemini returned a description longer than YouTube's 5,000-character limit.")
+        raise video_finder.FinderError("AI returned a description longer than YouTube's 5,000-character limit.")
     metadata = {"theme": theme, "title": title, "caption": caption, "description": description,
                 "tags": tags, "hashtags": hashtags}
     if script:
@@ -343,7 +343,7 @@ def _make_short(theme, job, finder_config, channel_id, plan_id, *, from_folder=N
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Build Shorts without uploading.", allow_abbrev=False)
     parser.add_argument("theme", nargs="?", help="Search topic, or niche with --auto (default: Roblox).")
-    parser.add_argument("--auto", action="store_true", help="Let Gemini choose different topics.")
+    parser.add_argument("--auto", action="store_true", help="Let AI choose different topics.")
     parser.add_argument("-c", "--count", type=int, default=1, help="Number of finished videos (default: 1).")
     parser.add_argument("--text-style", choices=yt_maker.TEXT_STYLES, help="Heading and ranking style for this batch.")
     parser.add_argument("--channel-id", default="", help="Intended YouTube channel ID for review.")
@@ -356,7 +356,7 @@ def main(argv=None):
     parser.add_argument("--subtitles", action="store_true", help="Show timed commentary captions.")
     parser.add_argument("--mute-source", action="store_true", help="Silence source audio in the finished video.")
     parser.add_argument("--smart-order", action="store_true", help="Rank clips using motion and contrast.")
-    parser.add_argument("--offline", action="store_true", help="Use local labels and topic without Gemini.")
+    parser.add_argument("--offline", action="store_true", help="Use local labels and topic without AI.")
     parser.add_argument("-b", "--browser", action="store_true", help="Show the browser from the start.")
     parser.add_argument("-q", "--confirm", action="store_true", help="Review and edit topics before searching.")
     parser.add_argument("-v", "--verbose", action="store_true", help="Show candidate and rendering details.")

@@ -78,9 +78,9 @@ class Attempt:
                 "SELECT COUNT(*), COALESCE(SUM(COALESCE(micros,?)),0) FROM charges WHERE day=?",
                 (self.price, day)).fetchone()
             if count >= self.limit:
-                raise FinderError("Daily Gemini request limit reached (daily_ai_calls).")
+                raise FinderError("Daily AI request limit reached (daily_ai_calls).")
             if self.budget is not None and spent + self.price > self.budget:
-                raise FinderError("Daily estimated Gemini budget reached (daily_budget_usd).")
+                raise FinderError("Daily estimated AI budget reached (daily_budget_usd).")
             self.db.execute("INSERT INTO charges VALUES (?,?,?)", (self.id, day, self.price))
         # Reserve before network I/O; a timeout or crash is not a free retry.
         self.calls += 1

@@ -21,7 +21,7 @@ public static class Auth {
   J j;try{j=Util.Obj(Util.Parse(File.ReadAllText(path)),"installed");}catch{j=null;}
   var c=new Channel{Alias=alias.Trim(),Client=Util.Str(j,"client_id"),Secret=Util.Str(j,"client_secret")};
   if(!Regex.IsMatch(c.Client,@"^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$")||String.IsNullOrWhiteSpace(c.Secret))
-   throw new Exception("A desktop OAuth client JSON is required. API keys, web clients and service accounts are not supported.");
+   throw new Exception("Uploads require a desktop OAuth client JSON. A YouTube API key only reads public data.");
   return c;
  }
  public static string AuthUrl(Channel c,string redirect,string state,string verifier){
@@ -112,8 +112,30 @@ public partial class Api {
   c.Id=id;c.Name=Util.Str(sn,"title");c.Region=Util.Str(sn,"country");
   if(!Regex.IsMatch(c.Region,"^[A-Z]{2}$"))c.Region="US";
  }
- public void Options(){
-  var cats=Util.Items(Get("videoCategories?part=snippet&hl=en&regionCode="+c.Region)).Where(x=>Util.Str(Util.Obj(x,"snippet"),"assignable")=="True").Select(o=>new Choice(Util.Str(o,"id"),Util.Str(Util.Obj(o,"snippet"),"title"))).OrderBy(x=>x.Title).ToList();
+ const string CategoriesPath="videoCategories?part=snippet&hl=en&regionCode=";
+ static List<Choice> Categories(J result){
+  return Util.Items(result).Where(x=>Util.Str(Util.Obj(x,"snippet"),"assignable")=="True")
+   .Select(o=>new Choice(Util.Str(o,"id"),Util.Str(Util.Obj(o,"snippet"),"title"))).OrderBy(x=>x.Title).ToList();
+ }
+ // Only public category requests use the key. Never send it with OAuth or in a URL.
+ static Resp PublicCategories(IWire wire,string key,string region,CancellationToken cancel){
+  return wire.Send("GET",Root+CategoriesPath+region,null,null,null,0,new J{{"X-Goog-Api-Key",key}},cancel);
+ }
+ internal static int CheckYouTubeKey(IWire wire,string key,CancellationToken cancel){
+  var response=PublicCategories(wire,key,"US",cancel);
+  if(response.Code==0)throw new Exception("Could not reach YouTube. Check your connection.");
+  if(response.Code==400||response.Code==401)throw new Exception("YouTube rejected the API key. Check the key and try again.");
+  if(response.Code==403)throw new Exception("Access denied. Check YouTube Data API v3, key restrictions and quota.");
+  if(response.Code!=200)throw new Exception("YouTube returned HTTP "+response.Code+". Try again later.");
+  int count=Categories(response.Result()).Count;
+  if(count==0)throw new Exception("YouTube returned no categories. Try again later.");
+  return count;
+ }
+ public void Options(string youtubeKey=null){
+  var response=String.IsNullOrEmpty(youtubeKey)?null:PublicCategories(wire,youtubeKey,c.Region,cancel);
+  // A missing or restricted public key must not prevent an authorized channel refresh.
+  var cats=response!=null&&response.Code==200?Categories(response.Result()):null;
+  if(cats==null||cats.Count==0)cats=Categories(Get(CategoriesPath+c.Region));
   if(cats.Count==0)throw new Exception("YouTube returned no categories. Refresh the channel.");
   var lists=new List<Choice>();string token="";
   do{

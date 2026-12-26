@@ -119,6 +119,11 @@ public partial class MainUI {
     WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
     RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}};
    process.StartInfo.EnvironmentVariables["PYTHONUNBUFFERED"]="1";
+   if(inputFolder==null){
+    UpdateKey();
+    if(String.IsNullOrEmpty(astraKey)){OpenAstraSettings();Notice("Add an OpenAI API key for Astra first.",true);return;}
+    process.StartInfo.EnvironmentVariables["MAKER_OPENAI_KEY"]=astraKey;
+   }
    process.OutputDataReceived+=(s,e)=>MakerLine(e.Data);
    process.ErrorDataReceived+=(s,e)=>MakerLine(e.Data);
    T("MakerLog").Clear();Show("MakerLogPanel",true);

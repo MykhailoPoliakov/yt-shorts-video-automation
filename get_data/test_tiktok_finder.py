@@ -167,7 +167,7 @@ class TikTokFinderTests(unittest.TestCase):
     def test_rejects_invalid_generated_queries(self):
         for queries in ([], ["valid", ""], ["bad\nquery"], "not a list"):
             with self.subTest(queries=queries), \
-                    patch.object(finder, "gemini_request", return_value={"queries": queries}):
+                    patch.object(finder, "ai_request", return_value={"queries": queries}):
                 with self.assertRaisesRegex(FinderError, "invalid search phrases"):
                     finder.generate_search_queries("theme", 4, self.config, "key")
 
@@ -175,7 +175,7 @@ class TikTokFinderTests(unittest.TestCase):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp:
             video = Path(temp) / "1.mp4"
             video.write_bytes(b"video")
-            with patch.object(finder, "gemini_request", return_value={
+            with patch.object(finder, "ai_request", return_value={
                 **ENGLISH, "accepted": True, "reason": "gameplay", "title": "Dark Hallway",
             }) as call:
                 result = finder.review_video(video, "roblox", self.config, "test-key")
@@ -186,14 +186,14 @@ class TikTokFinderTests(unittest.TestCase):
             })
             self.assertIn("full video", body["input"][0]["text"])
             for title in ("", " ", "x" * 81, "two\nlines", "A dark hallway"):
-                with patch.object(finder, "gemini_request", return_value={
+                with patch.object(finder, "ai_request", return_value={
                     **ENGLISH, "accepted": True, "reason": "gameplay", "title": title,
                 }) as request, contextlib.redirect_stdout(io.StringIO()):
                     with self.assertRaisesRegex(FinderError, "one- or two-word title"):
                         finder.review_video(video, "roblox", self.config, "test-key")
                     self.assertEqual(request.call_count, 2)
 
-            with patch.object(finder, "gemini_request", side_effect=[
+            with patch.object(finder, "ai_request", side_effect=[
                 {**ENGLISH, "accepted": True, "reason": "gameplay", "title": "A scary hallway"},
                 {**ENGLISH, "accepted": True, "reason": "gameplay", "title": "Scary Hallway"},
             ]) as request, contextlib.redirect_stdout(io.StringIO()):
@@ -210,7 +210,7 @@ class TikTokFinderTests(unittest.TestCase):
                            {"text_language": "unknown"}, {"speech_language": "none"},
                            {"kid_safe": False}, {"kid_safe": None}, {"speech_language": None}):
                 response = {**ENGLISH, **change, "accepted": True, "reason": "ok", "title": "Nice Jump"}
-                with self.subTest(change=change), patch.object(finder, "gemini_request", return_value=response):
+                with self.subTest(change=change), patch.object(finder, "ai_request", return_value=response):
                     self.assertFalse(finder.review_video(path, "theme", self.config, "key")["accepted"])
         self.assertTrue(finder.suitable_review({**ENGLISH, "speech_language": "none", "text_language": "english"}))
         self.assertFalse(finder.suitable_review({}))
@@ -244,7 +244,7 @@ class TikTokFinderTests(unittest.TestCase):
                 Path(command[-1]).write_bytes(b"proxy")
 
             with patch("tiktok_finder.subprocess.run", side_effect=compress), \
-                    patch.object(finder, "gemini_request", return_value={
+                    patch.object(finder, "ai_request", return_value={
                         **ENGLISH, "accepted": True, "reason": "gameplay", "title": "Hallway",
                     }) as request:
                 finder.review_video(video, "roblox", self.config, "test-key", ffmpeg="ffmpeg-x")

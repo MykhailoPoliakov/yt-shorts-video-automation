@@ -14,7 +14,144 @@ using System.Windows.Media.Imaging;
 using System.Web;
 using J=System.Collections.Generic.Dictionary<string,object>;
 namespace Kadr {
+class BrandWire:IWire {
+ public string Id="UCdemo",Banner="";
+ public int Writes,Images;
+ public bool RejectImage;
+ public J Current=new J{{"country","FR"},{"defaultLanguage","fr"},{"keywords","old"},{"title","immutable"},{"unsubscribedTrailer","abcdefghijk"}};
+ public Resp Send(string method,string url,string token,string type,byte[] bytes,int count,J headers,CancellationToken cancel){
+  if(url.StartsWith("https://api.openai.com/")){
+   Tests.Must(method=="POST"&&token==Key&&headers==null,"OpenAI credentials isolated");
+   var request=Util.Parse(Encoding.UTF8.GetString(bytes));
+   if(url.EndsWith("/responses")){
+    Tests.Must(Util.Str(request,"model")=="gpt-6.3-astra"&&Util.Str(request,"input").Contains("Roblox moments")&&
+      Util.Str(request,"store")=="False"&&Util.Obj(Util.Obj(request,"text"),"format")!=null,"Astra topic and structured response");
+    string draft=Util.Json(new{name="Pixel Pop",handle="@PixelPop",description="Parkour jumps and surprises.",
+     keywords="parkour \"Roblox moments\"",art="colorful",avatar="mascot",banner="skyline"});
+    return new Resp(200,Util.Json(new{status="completed",output=new[]{new{content=new[]{new{type="output_text",text=draft}}}}}));
+   }
+   Tests.Must(url.EndsWith("/images/generations")&&Util.Str(request,"prompt").Contains("colorful"),"image art direction");
+   Images++;if(RejectImage)return new Resp(403);
+   return new Resp(200,Util.Json(new{data=new[]{new{b64_json=Convert.ToBase64String(File.ReadAllBytes("testing/cover.png"))}}}));
+  }
+  Tests.Must(Api.Trusted(url)&&token=="channel-token"&&headers==null,"OAuth only for channel edits");
+  if(method=="GET"&&url.Contains("channels?mine=true"))return new Resp(200,Util.Json(new{items=new[]{
+    new{id=Id,brandingSettings=new{channel=Current,image=new{bannerExternalUrl=Banner}}}}}));
+  Writes++;
+  if(method=="PUT"&&url==Api.Root+"channels?part=brandingSettings"){
+   var body=Util.Parse(Encoding.UTF8.GetString(bytes));
+   Tests.Must(Util.Str(body,"id")==Id,"exact channel target");
+   Current=Util.Obj(Util.Obj(body,"brandingSettings"),"channel");
+   return new Resp(200);
+  }
+  if(url==Api.Upload+"watermarks/set?uploadType=multipart&channelId="+Id){
+   Tests.Must(method=="POST"&&type.StartsWith("multipart/related")&&Encoding.ASCII.GetString(bytes,0,200).Contains("offsetFromStart"),
+     "watermark upload with timing metadata");
+   return new Resp(204);
+  }
+  Tests.Must(method=="POST"&&url==Api.Upload+"channelBanners/insert?uploadType=media"&&type=="image/jpeg","banner media request");
+  using(var image=System.Drawing.Image.FromStream(new MemoryStream(bytes)))
+   Tests.Must(image.Width==2560&&image.Height==1440&&count<=6291456,"banner dimensions and size");
+  Banner="https://example.invalid/new";return new Resp(200,Util.Json(new{url=Banner}));
+ }
+ public static readonly string Key="sk-"+new string('x',48);
+}
 public partial class MainUI {
+ public void BrandTest(){
+  var innerWire=wire;string previous=makerEnv;
+  var mock=new BrandWire();wire=mock;
+  makerEnv=Path.Combine("testing",".env."+Guid.NewGuid().ToString("N"));
+  try{
+   ApiKeyFile.YouTube.Write(makerEnv,Mock.PublicKey);
+   Page("Setup");
+   E<PasswordBox>("AIKey").Password=BrandWire.Key;
+   B("SaveAI").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   Tests.Must(ApiKeyFile.OpenAI.Read(makerEnv)==BrandWire.Key&&ApiKeyFile.YouTube.Read(makerEnv)==Mock.PublicKey&&
+    !Util.Json(data).Contains(BrandWire.Key)&&E<PasswordBox>("AIKey").Password=="","independent .env keys");
+   Page("Accounts");
+   GenerateBrand(null);
+   Tests.Must(brand==null&&brandWork==null,"topic required");
+   T("BrandTopic").Text="Roblox moments";
+   GenerateBrand(null);Drain();
+   Tests.Must(brand!=null&&T("BrandHandle").Text=="@PixelPop"&&mock.Images==2&&mock.Writes==0&&
+    ((BitmapSource)E<Image>("BrandAvatar").Source).PixelWidth==800&&Checked("ApplyBanner"),"draft only with exportable art");
+   Capture("channel-kit",940,1030);
+   mock.RejectImage=true;
+   var previousAvatar=avatarBytes;GenerateBrand("avatar");Drain();
+   Tests.Must(avatarBytes==previousAvatar&&L("BrandStatus").Text.Contains("403"),"art failure preserves draft");
+   var channel=new Channel{Id="UCdemo",Access="channel-token",Until=DateTime.UtcNow.AddMinutes(10)};
+   var api=new Api(channel,mock,CancellationToken.None,()=>{});
+   var edits=new J{{"description",T("BrandDescription").Text}};
+   mock.Id="UCwrong";bool blocked=false;
+   try{api.ApplyProfile(edits,bannerBytes);}catch(Exception){blocked=true;}
+   Tests.Must(blocked&&mock.Writes==0,"wrong channel blocked before changes");
+   mock.Id=channel.Id;api.ApplyProfile(edits,bannerBytes);
+   Tests.Must(mock.Writes==2&&Util.Str(mock.Current,"description")==T("BrandDescription").Text&&
+    Util.Str(mock.Current,"country")=="FR"&&Util.Str(mock.Current,"keywords")=="old"&&!mock.Current.ContainsKey("title")&&
+    Util.Str(mock.Current,"unsubscribedTrailer")=="abcdefghijk","branding merge, verified edits and banner upload");
+   Tests.Must(!Checked("ApplyWatermark"),"video watermark requires explicit selection");
+   api.ApplyProfile(new J(),null,avatarBytes);
+   Tests.Must(mock.Writes==3,"watermark only");
+   SaveAstraKey(null);
+   Tests.Must(ApiKeyFile.YouTube.Read(makerEnv)==Mock.PublicKey&&ApiKeyFile.OpenAI.Read(makerEnv)=="","remove only OpenAI key");
+   Console.WriteLine("PASS Astra profile, artwork, independent keys, verified channel edits and identity guard");
+  }finally{
+   File.Delete(makerEnv);makerEnv=previous;wire=innerWire;
+   brand=null;T("BrandTopic").Clear();Show("BrandDraft",false);BrandStatus("");UpdateKey();
+  }
+ }
+ public void YouTubeKeyTest(){
+  string previous=makerEnv;
+  var originalWire=wire;
+  makerEnv=Path.Combine("testing",".env."+Guid.NewGuid().ToString("N"));
+  var mock=new Mock();wire=mock;
+  try{
+   Page("Accounts");
+   var box=E<PasswordBox>("YouTubeKey");
+   Tests.Must(!E<Expander>("ChannelLogin").IsExpanded&&!B("SaveYouTubeKey").IsEnabled&&
+    ApiKeyFile.YouTube.Read(makerEnv)=="","key setup needs neither a channel nor OAuth");
+   box.Password=Mock.PublicKey;
+   B("SaveYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   Tests.Must(ApiKeyFile.YouTube.Read(makerEnv)==Mock.PublicKey&&box.Password==""&&data.Channels.Count==0&&
+    !Util.Json(data).Contains(Mock.PublicKey)&&!L("YouTubeKeyStatus").Text.Contains(Mock.PublicKey),"save without exposing or connecting a channel");
+   string original="# YOUTUBE_API_V3=ignored\r\nOTHER='привет # 1'\r\nexport YOUTUBE_API_V3 = \"old_public_key_for_testing\"  # keep\r\nLAST=untouched";
+   File.WriteAllText(makerEnv,original,Encoding.UTF8);
+   Page("Accounts");
+   Tests.Must(ApiKeyFile.YouTube.Read(makerEnv)=="old_public_key_for_testing"&&box.Password=="","read quoted key without displaying it");
+   box.Password="not a key";
+   B("SaveYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   Tests.Must(File.ReadAllText(makerEnv)==original&&E<Border>("Notice").Visibility==Visibility.Visible,"invalid key leaves file intact");
+   box.Password="YOUTUBE_API_V3="+Mock.PublicKey;
+   B("SaveYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+   var expected=original.Replace("\"old_public_key_for_testing\"",Mock.PublicKey);
+   Tests.Must(File.ReadAllBytes(makerEnv).SequenceEqual(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(expected))),
+    "replace only the key, preserving unrelated values, UTF-8 BOM, comments and line endings");
+   B("CheckYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Drain();
+   Tests.Must(L("YouTubeKeyStatus").Text.StartsWith("Key verified")&&mock.PublicReads==1&&mock.Refresh==0,"public API key check without OAuth");
+   Capture("youtube-key",830,560);
+   mock.DenyKey=true;
+   B("CheckYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Drain();
+   Tests.Must(L("YouTubeKeyStatus").Text.StartsWith("Access denied")&&!L("YouTubeKeyStatus").Text.Contains(Mock.PublicKey),"safe key error");
+   var channel=new Channel{Region="FR",Access="TEST_ACCESS",Until=DateTime.UtcNow.AddMinutes(10)};
+   var api=new Api(channel,mock,CancellationToken.None,()=>{});
+   api.Options(Mock.PublicKey);
+   Tests.Must(mock.PublicReads==3&&mock.Calls.Count(x=>x.Contains("videoCategories"))==1&&channel.Lists.Count==2,"authorized refresh survives rejected key");
+   mock.DenyKey=false;mock.Lists=0;mock.Calls.Clear();api.Options(Mock.PublicKey);
+   Tests.Must(mock.PublicReads==4&&!mock.Calls.Any(x=>x.Contains("videoCategories"))&&channel.Categories.Count==2&&channel.Lists.Count==2,"public categories, private playlists");
+   SaveYouTubeKey(null);
+   Tests.Must(ApiKeyFile.YouTube.Read(makerEnv)==""&&File.ReadAllText(makerEnv)==expected.Replace(Mock.PublicKey,""),"remove just the key");
+   ApiKeyFile.YouTube.Write(makerEnv,Mock.PublicKey);
+   Tests.Must(File.ReadAllText(makerEnv).Contains(Mock.PublicKey+"   # keep"),"restore a key before a comment");
+   File.WriteAllText(makerEnv,"FIRST=a\nLAST=b");
+   ApiKeyFile.YouTube.Write(makerEnv,Mock.PublicKey);
+   Tests.Must(File.ReadAllText(makerEnv)=="FIRST=a\nLAST=b\nYOUTUBE_API_V3="+Mock.PublicKey+"\n","append a missing key on a new line");
+   Submit();
+   Tests.Must(E<Expander>("ChannelLogin").IsExpanded,"upload shortcut opens sign-in");
+   Capture("channel-login",1000,750);
+   E<Expander>("ChannelLogin").IsExpanded=false;
+   Console.WriteLine("PASS Channels key storage, public API checks, OAuth isolation and fallback");
+  }finally{File.Delete(makerEnv);makerEnv=previous;wire=originalWire;}
+ }
  public void MakerImportTest(){
   string root=Path.Combine(Path.GetFullPath("testing"),"maker-"+Guid.NewGuid().ToString("N"));
   string dir=Path.Combine(root,"create_video","output","sample"),path=Path.Combine(dir,"sample.mp4");
@@ -83,12 +220,12 @@ public partial class MainUI {
  }
  void Drain(){
   var until=DateTime.UtcNow.AddSeconds(12);
-  while((busy||statusCheck!=null)&&DateTime.UtcNow<until){
+  while((busy||brandWork!=null||statusCheck!=null||!E<StackPanel>("YouTubeKeyPanel").IsEnabled)&&DateTime.UtcNow<until){
    var frame=new System.Windows.Threading.DispatcherFrame();
    Win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>frame.Continue=false));
    System.Windows.Threading.Dispatcher.PushFrame(frame);Thread.Sleep(10);
   }
-  Tests.Must(!busy&&statusCheck==null,"queue timeout");
+  Tests.Must(!busy&&brandWork==null&&statusCheck==null&&E<StackPanel>("YouTubeKeyPanel").IsEnabled,"operation timeout");
  }
  public void ExtrasTest(Job sample){
   var late=Copy(sample);late.When=Util.Utc(DateTime.UtcNow.AddMinutes(-2));late.Video="ABCabc1234q";
@@ -195,6 +332,9 @@ public partial class MainUI {
  }
 }
 class Mock:IWire {
+ public const string PublicKey="test_public_key_for_youtube";
+ public int PublicReads;
+ public bool DenyKey;
  public int Created,PostList,SetTime,Thumb,Probe,Refresh,Put,Lists;
  public List<string> Calls=new List<string>();
  public bool Processing=false;
@@ -212,8 +352,15 @@ class Mock:IWire {
    Refresh++;Tests.Must(Encoding.UTF8.GetString(b).Contains("refresh_token=TEST_REFRESH"),"refresh request");
    return new Resp(200,"{\"access_token\":\"TEST_ACCESS\",\"expires_in\":3600}");
   }
-  Tests.Must(Api.Trusted(url)&&token=="TEST_ACCESS","bearer for approved host");
-  Calls.Add(method+" "+new Uri(url).AbsolutePath);
+  if(head!=null&&head.ContainsKey("X-Goog-Api-Key")){
+   Tests.Must(method=="GET"&&token==null&&url.StartsWith(Api.Root+"videoCategories?")&&
+    !url.Contains(PublicKey)&&(string)head["X-Goog-Api-Key"]==PublicKey,"YouTube key only in public category header");
+   PublicReads++;
+   if(DenyKey)return new Resp(403,PublicKey);
+  }else{
+   Tests.Must(Api.Trusted(url)&&token=="TEST_ACCESS","bearer for approved host");
+   Calls.Add(method+" "+new Uri(url).AbsolutePath);
+  }
   if(NoAuth){NoAuth=false;return new Resp(401);}
   if(url.Contains("channels?"))return new Resp(200,Util.Json(new{items=new[]{new{id=Wrong?"UC_wrong":"UC01",snippet=new{title="Видеодневник",country="FR"}}}}));
   if(url.Contains("videoCategories?"))return new Resp(200,Util.Json(new{items=new[]{new{id="22",snippet=new{title="Люди и блоги",assignable=true}},new{id="20",snippet=new{title="Игры",assignable=true}},new{id="7",snippet=new{title="Выключена",assignable=false}}}}));
@@ -337,7 +484,9 @@ class Tests {
    g.Clear(System.Drawing.Color.MidnightBlue);g.FillEllipse(System.Drawing.Brushes.Coral,280,80,170,170);bitmap.Save(img,System.Drawing.Imaging.ImageFormat.Png);
   }
   var empty=new Data();var vault=new Vault(Path.GetFullPath("testing"));
-  var ui=new MainUI(vault,empty);ui.MakerImportTest();ui.Capture("start",980,710);ui.Capture("compact",830,560);ui.Page("Accounts");ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
+  var ui=new MainUI(vault,empty);ui.MakerImportTest();ui.Capture("start",980,710);ui.Capture("compact",830,560);
+  SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(ui.Win.Dispatcher));
+  ui.BrandTest();ui.YouTubeKeyTest();ui.Page("Accounts");ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
   var path="testing/client.json";
   File.WriteAllText(path,"{\"web\":{\"client_id\":\"bad\"}}");Reject(()=>Auth.Read("a",path),"web");
   File.WriteAllText(path,"{\"installed\":{\"client_id\":\"mock.apps.googleusercontent.com\",\"client_secret\":\"TEST_SECRET\",\"token_uri\":\"http://example.invalid/\"}}");
@@ -392,7 +541,6 @@ class Tests {
   }
   ui.Page("Calendar");ui.Capture("calendar");ui.Page("Setup");ui.Capture("setup");
   ui.Page("Accounts");ui.Capture("connected");
-  SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(ui.Win.Dispatcher));
   ui.PumpTest(sample);
   Loop();
   if(Environment.GetCommandLineArgs().Contains("--media"))ui.StudioTest();

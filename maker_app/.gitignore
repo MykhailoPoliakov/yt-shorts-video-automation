@@ -6,3 +6,5 @@
 /CheckNetwork.exe
 /Source/testing/
 /Source/Test.exe
+/credentials.txt
+/.env 

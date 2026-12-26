@@ -92,7 +92,7 @@ class PipelineTests(unittest.TestCase):
             "tags": ["Roblox", "scary clips"], "hashtags": ["#Roblox", "#horror"],
         }
         with patch.object(maker.video_finder, "get_api_key", return_value="key"), \
-                patch.object(maker.video_finder, "gemini_request", return_value=response) as request:
+                patch.object(maker.video_finder, "ai_request", return_value=response) as request:
             metadata = maker.generate_metadata("Roblox", ["Hallway", "Monster"], self.finder_config,
                                                ["A player runs from a monster."])
         self.assertEqual(metadata["description"], "Watch these spooky clips.\n\n#Shorts #Roblox #horror")
@@ -112,7 +112,7 @@ class PipelineTests(unittest.TestCase):
         with patch.object(maker.video_finder, "get_api_key", return_value="key"):
             for change in invalid:
                 with self.subTest(change=change), \
-                        patch.object(maker.video_finder, "gemini_request", return_value={**valid, **change}):
+                        patch.object(maker.video_finder, "ai_request", return_value={**valid, **change}):
                     with self.assertRaises(maker.video_finder.FinderError):
                         maker.generate_metadata("theme", ["Clip"], self.finder_config)
 
@@ -121,7 +121,7 @@ class PipelineTests(unittest.TestCase):
                     "tags": [" #Roblox", "ROBLOX", None, "x" * 101, "scary clips"],
                     "hashtags": ["#bad tag", "#Shorts", "#shorts", "cats!", "#one", "#two"]}
         with patch.object(maker.video_finder, "get_api_key", return_value="key"), \
-                patch.object(maker.video_finder, "gemini_request", return_value=response) as request:
+                patch.object(maker.video_finder, "ai_request", return_value=response) as request:
             data = maker.generate_metadata("theme", ["Clip"], self.finder_config)
             request.assert_called_once()
             self.assertEqual(data["tags"], ["Roblox", "scary clips"])

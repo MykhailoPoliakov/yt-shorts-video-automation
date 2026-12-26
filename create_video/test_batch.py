@@ -28,7 +28,7 @@ class BatchTests(unittest.TestCase):
         stack.enter_context(patch.object(maker.tiktok_finder, "ROOT", self.root / "get_data"))
         stack.enter_context(patch.object(maker.video_finder, "get_api_key", return_value="key"))
         stack.enter_context(patch.object(maker.tiktok_finder, "get_api_key", return_value="key"))
-        self.request = stack.enter_context(patch.object(maker.video_finder, "gemini_request"))
+        self.request = stack.enter_context(patch.object(maker.video_finder, "ai_request"))
         self.out = stack.enter_context(contextlib.redirect_stdout(io.StringIO()))
         self.err = stack.enter_context(contextlib.redirect_stderr(io.StringIO()))
 
@@ -57,7 +57,7 @@ class BatchTests(unittest.TestCase):
                   "kid_safe": True, "speech_language": "english", "text_language": "none"}
         with patch.object(maker.tiktok_finder, "search_candidates", side_effect=search), \
                 patch.object(maker.tiktok_finder, "download_tiktok_videos", side_effect=download) as downloads, \
-                patch.object(maker.tiktok_finder, "gemini_request", return_value=review), \
+                patch.object(maker.tiktok_finder, "ai_request", return_value=review), \
                 patch("builtins.input", side_effect=AssertionError("unexpected question")):
             self.assertEqual(maker.main(["--auto", "-c", "8"]), 0, self.err.getvalue())
         self.assertEqual(downloads.call_count, 8)
@@ -173,7 +173,7 @@ class BatchTests(unittest.TestCase):
     def test_auto_plan_and_metadata_share_limit_including_retries(self):
         self.config.update(daily_ai_calls=1, estimated_usd_per_call=.1)
         (self.root / "get_data" / "config.json").write_text(json.dumps(self.config))
-        with patch.object(maker.video_finder, "gemini_request", maker.tiktok_finder.gemini_request), \
+        with patch.object(maker.video_finder, "ai_request", maker.tiktok_finder.ai_request), \
                 patch.object(maker.video_finder, "urlopen", side_effect=TimeoutError()) as send:
             self.assertEqual(maker.main(["--auto"]), 1)
             self.assertEqual(maker.main(["--auto"]), 1)

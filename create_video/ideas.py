@@ -26,7 +26,7 @@ def history(output, *, include_plans=False):
 
 
 def generate(niche, count, previous, config):
-    key = video_finder.get_api_key("GEMINI_API_KEY")
+    key = video_finder.MAKER_KEY or video_finder.get_api_key("GEMINI_API_KEY")
     if not key:
         raise video_finder.FinderError("Set GEMINI_API_KEY in get_data/.env.")
     seen = {identity(topic) for topic in previous}
@@ -52,7 +52,7 @@ def generate(niche, count, previous, config):
                 f"Niche: {json.dumps(niche)}. Avoid these and close variants: "
                 f"{json.dumps(topics[-30:] + previous[:60])}. Creative seed: {secrets.token_hex(4)}."
             )
-            result = video_finder.gemini_request({
+            result = video_finder.ai_request({
                 "model": config["gemini_model"], "input": [{"type": "text", "text": prompt}],
                 "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
                 "store": False,
@@ -74,7 +74,7 @@ def generate(niche, count, previous, config):
             if len(topics) == start + needed:
                 break
         else:
-            raise video_finder.FinderError("Gemini did not return enough different English topics.")
+            raise video_finder.FinderError("AI did not return enough different English topics.")
     return topics
 
 

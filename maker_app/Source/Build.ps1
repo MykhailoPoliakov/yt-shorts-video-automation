@@ -12,8 +12,8 @@ if (-not (Test-Path -LiteralPath "$f\csc.exe")) { $f = Join-Path $env:WINDIR 'Mi
 $common = @('/nologo','/codepage:65001','/optimize+','/r:System.Web.Extensions.dll','/r:System.Security.dll','/r:System.Web.dll','/r:System.Drawing.dll',"/r:$f\WPF\System.Speech.dll",'/r:System.Windows.Forms.dll','/r:System.Xaml.dll',"/r:$f\WPF\PresentationFramework.dll","/r:$f\WPF\PresentationCore.dll","/r:$f\WPF\WindowsBase.dll")
 $assets = @('/resource:Maker.ico,Maker.ico','/win32icon:Maker.ico','/resource:Main.xaml,Main.xaml',
             '/resource:Styles\classic.png,classic.png','/resource:Styles\podium.png,podium.png','/resource:Styles\rush.png,rush.png')
-$src = @('Core.cs','Access.cs','Publisher.cs','App.cs','Extras.cs','Studio.cs','StudioUI.cs','Generation.cs',
-         'Reconciliation.cs','Pilot.cs','Planner.cs','Analytics.cs','Dashboard.cs')
+$src = @('Core.cs','Access.cs','YouTubeKey.cs','Publisher.cs','App.cs','Extras.cs','Studio.cs','StudioUI.cs','Generation.cs',
+         'Reconciliation.cs','Pilot.cs','Planner.cs','Analytics.cs','Dashboard.cs','Branding.cs','BrandingUI.cs')
 & "$f\csc.exe" @common @assets /target:winexe "/out:$candidate" @src Version.cs /win32manifest:app.manifest /platform:anycpu
 if ($LASTEXITCODE) {throw 'Build failed'}
 if ($Tests -or $MediaTests) {

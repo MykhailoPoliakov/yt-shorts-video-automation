@@ -122,8 +122,8 @@
 
 <StackPanel Name="SetupPage">
 <Border Style="{StaticResource card}"><StackPanel>
-<TextBlock Style="{StaticResource h}" Text="OpenAI API"/>
-<TextBlock Style="{StaticResource muted}" Text="Optional script and description generation sends the title, language, text and up to three frames to OpenAI. Charges may apply."/>
+<DockPanel><Button Name="GetAstraKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get API key  ↗"/><TextBlock Style="{StaticResource h}" Text="GPT-6.3 Astra  /  OpenAI API"/></DockPanel>
+<TextBlock Style="{StaticResource muted}" Text="For channel design and Shorts. Online generation sends your topic, text and source clips to OpenAI. API charges apply. The key is saved as OPENAI_API_KEY in the local .env file (plain text)."/>
 <WrapPanel Margin="0,12"><PasswordBox Name="AIKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveAI" Content="Save key" Margin="10,0"/><Button Name="ClearAI" Content="Remove key"/></WrapPanel>
 <TextBlock Name="AIStatus" Style="{StaticResource muted}" Margin="0,0,0,12"/>
 <CheckBox Name="UseAI" Style="{StaticResource switch}" Content="Generate a description during analysis"/>
@@ -136,10 +136,109 @@
 </StackPanel></Border>
 </StackPanel>
 <StackPanel Name="AccountsPage">
+ <Border Style="{StaticResource card}" Margin="0,0,0,13">
+  <StackPanel>
+   <DockPanel>
+    <Button Name="BrandSettings" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Add OpenAI key  ›"/>
+    <TextBlock Text="Channel design  /  Astra 6.3" Style="{StaticResource h}"/>
+   </DockPanel>
+   <TextBlock Text="What is your channel about?" Style="{StaticResource muted}"/>
+   <DockPanel Name="BrandInputs" Margin="0,9,0,10">
+    <Button Name="BrandGenerate" Content="Generate kit" DockPanel.Dock="Right" Style="{StaticResource primary}"/>
+    <ComboBox Name="BrandLanguage" DockPanel.Dock="Right" Width="130" Margin="10,0" SelectedIndex="0">
+     <ComboBoxItem>English</ComboBoxItem><ComboBoxItem>Русский</ComboBoxItem><ComboBoxItem>Français</ComboBoxItem><ComboBoxItem>Español</ComboBoxItem>
+    </ComboBox>
+    <Grid>
+     <TextBox Name="BrandTopic" MaxLength="240" AutomationProperties.Name="Channel topic"/>
+     <TextBlock Name="BrandHint" Text="e.g. Roblox moments, funny parkour fails" Style="{StaticResource muted}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    </Grid>
+   </DockPanel>
+   <WrapPanel>
+    <CheckBox Name="BrandImages" IsChecked="True" Content="Avatar + banner" Margin="0,0,16,0"/>
+    <TextBlock Style="{StaticResource mini}" Text="OpenAI API charges apply. Nothing is published automatically."/>
+   </WrapPanel>
+   <DockPanel Name="BrandProgress" Margin="0,8,0,0" Visibility="Collapsed">
+    <Button Name="BrandStop" Content="Stop" DockPanel.Dock="Right"/>
+    <TextBlock Name="BrandProgressText" Style="{StaticResource muted}" VerticalAlignment="Center"/>
+   </DockPanel>
+   <StackPanel Name="BrandDraft" Visibility="Collapsed" Margin="0,14,0,0">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+     <StackPanel>
+      <TextBlock Text="Channel name" Style="{StaticResource label}"/>
+      <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource link}" Name="CopyBrandName" Content="Copy"/><TextBox Name="BrandName" MaxLength="100"/></DockPanel>
+     </StackPanel>
+     <StackPanel Grid.Column="2">
+      <TextBlock Text="Suggested handle" Style="{StaticResource label}"/>
+      <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource link}" Name="CopyBrandHandle" Content="Copy"/><TextBox Name="BrandHandle" MaxLength="31"/></DockPanel>
+     </StackPanel>
+    </Grid>
+    <DockPanel Margin="0,9,0,4"><Button Name="CopyBrandDescription" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Copy"/><CheckBox Name="ApplyDescription" Content="Description" IsChecked="True"/></DockPanel>
+    <TextBox Name="BrandDescription" TextWrapping="Wrap" Height="88" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+    <DockPanel Margin="0,9,0,4"><Button Name="CopyBrandKeywords" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Copy"/><CheckBox Name="ApplyKeywords" Content="Channel keywords" IsChecked="True"/></DockPanel>
+    <TextBox Name="BrandKeywords" TextWrapping="Wrap" MaxLength="500" MaxHeight="90" VerticalScrollBarVisibility="Auto"/>
+    <Grid Margin="0,16,0,0">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <StackPanel>
+      <TextBlock Text="Avatar  ·  800 × 800" Style="{StaticResource toolLabel}"/>
+      <Border Background="#080808" Height="162" CornerRadius="7"><Image Name="BrandAvatar" Stretch="Uniform"/></Border>
+      <WrapPanel Margin="0,6,0,0"><Button Name="CopyBrandAvatar" Style="{StaticResource link}" Content="Copy"/><Button Name="NewAvatar" Style="{StaticResource link}" Content="Generate"/></WrapPanel>
+     </StackPanel>
+     <StackPanel Grid.Column="2">
+      <CheckBox Name="ApplyBanner" Content="Banner  ·  2560 × 1440" Margin="0,0,0,7" IsEnabled="False"/>
+      <Border Background="#080808" Height="162" CornerRadius="7"><Image Name="BrandBanner" Stretch="Uniform"/></Border>
+      <WrapPanel Margin="0,6,0,0"><Button Name="CopyBrandBanner" Style="{StaticResource link}" Content="Copy"/><Button Name="NewBanner" Style="{StaticResource link}" Content="Generate"/></WrapPanel>
+     </StackPanel>
+    </Grid>
+    <CheckBox Name="ApplyWatermark" Content="Also use the avatar as the channel’s video watermark from the start" IsEnabled="False" Margin="0,10,0,4"/>
+    <Expander Header="Optional channel settings" Foreground="#D0D0D0" Margin="0,10,0,8">
+     <StackPanel>
+      <TextBlock Text="Leave blank to keep current values." Style="{StaticResource muted}"/>
+      <UniformGrid Columns="3">
+       <StackPanel Margin="0,0,10,0"><TextBlock Text="Language (en, ru, …)" Style="{StaticResource label}"/><TextBox Name="BrandLang" MaxLength="20"/></StackPanel>
+       <StackPanel Margin="0,0,10,0"><TextBlock Text="Country (US, FR, …)" Style="{StaticResource label}"/><TextBox Name="BrandCountry" MaxLength="2"/></StackPanel>
+       <StackPanel><TextBlock Text="Trailer video ID" Style="{StaticResource label}"/><TextBox Name="BrandTrailer" MaxLength="11"/></StackPanel>
+      </UniformGrid>
+     </StackPanel>
+    </Expander>
+    <TextBlock Style="{StaticResource muted}" Text="Apply checked fields to a connected channel. Set the avatar, name and handle manually in YouTube Studio."/>
+    <DockPanel Margin="0,12,0,0">
+     <Button Name="BrandApply" DockPanel.Dock="Right" Style="{StaticResource primary}" Margin="10,0,0,0" Content="Review &amp; apply"/>
+     <Button Name="BrandStudio" DockPanel.Dock="Right" Margin="10,0,0,0" Content="Studio  ↗"/>
+     <Button Name="SaveBrand" DockPanel.Dock="Right" Margin="10,0,0,0" Content="Save kit"/>
+     <Grid><ComboBox Name="BrandChannel"/><TextBlock Name="BrandChannelHint" Text="Select channel" Foreground="#AAB8C8" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid>
+    </DockPanel>
+   </StackPanel>
+   <TextBlock Name="BrandStatus" Style="{StaticResource muted}" Margin="0,7,0,0" Visibility="Collapsed"/>
+  </StackPanel>
+ </Border>
+ <Border Style="{StaticResource card}" Margin="0,0,0,13">
+  <StackPanel Name="YouTubeKeyPanel">
+   <DockPanel>
+    <Button Name="GetYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get a key  ↗"/>
+    <TextBlock Text="YouTube Data API v3" Style="{StaticResource h}"/>
+   </DockPanel>
+   <TextBlock Style="{StaticResource muted}" Text="Optional for public data. To edit a channel or upload videos, sign in below."/>
+   <DockPanel Margin="0,14,0,10">
+    <Button Name="SaveYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource primary}" Margin="10,0,0,0" MinWidth="118" IsEnabled="False" Content="Save key"/>
+    <Grid>
+     <PasswordBox Name="YouTubeKey" AutomationProperties.Name="YouTube API key" Background="#181818" Foreground="White" BorderBrush="#36373F" Padding="10,6" VerticalContentAlignment="Center"/>
+     <TextBlock Name="YouTubeKeyHint" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource muted}" Text="Paste your YouTube API key"/>
+    </Grid>
+   </DockPanel>
+   <DockPanel MinHeight="26">
+    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Name="YouTubeKeyActions" Visibility="Collapsed">
+     <Button Name="CheckYouTubeKey" Style="{StaticResource link}" Content="Check key" Margin="0,0,8,0"/>
+     <Button Name="RemoveYouTubeKey" Style="{StaticResource link}" Content="Remove"/>
+    </StackPanel>
+    <TextBlock Name="YouTubeKeyStatus" Style="{StaticResource muted}" VerticalAlignment="Center"/>
+   </DockPanel>
+  </StackPanel>
+ </Border>
  <StackPanel Name="Channels"/>
- <Border Style="{StaticResource card}" MaxWidth="680" HorizontalAlignment="Left">
- <StackPanel>
- <TextBlock Text="Connect channel" Style="{StaticResource h}"/>
+ <Border Style="{StaticResource card}">
+ <Expander Name="ChannelLogin" Header="Connect a channel for editing and uploads" Foreground="#ECECF0">
+ <StackPanel Margin="0,12,0,0">
  <TextBlock Style="{StaticResource muted}" Text="Enable YouTube Data API v3 and download a desktop OAuth client JSON. Verify the channel ID after signing in."/>
  <TextBlock Text="Channel name" Style="{StaticResource label}"/>
  <TextBox Name="Alias" MaxLength="60"/>
@@ -151,10 +250,10 @@
  <CheckBox Name="Manual" Content="Open sign-in link in another browser" Margin="0,12,0,0"/>
  <CheckBox Name="AnalyticsConsent" Content="Request read-only YouTube Analytics access" Margin="0,12,0,0"/>
  <Button Name="CopyAuth" Visibility="Collapsed" Content="Copy sign-in link" Margin="0,10,0,0"/>
- <WrapPanel Margin="0,16,0,0"><Button Name="Connect" Style="{StaticResource primary}" Content="Sign in with Google"/>
- <Button Name="CancelLogin" Content="Cancel sign-in" Margin="8,0,0,0" Visibility="Collapsed"/></WrapPanel>
+ <Button Name="Connect" Margin="0,16,0,0" HorizontalAlignment="Left" Style="{StaticResource primary}" Content="Sign in with Google"/>
  <WrapPanel Margin="0,12,0,0"><Button Name="Cloud" Style="{StaticResource link}" Content="Google Cloud  ↗"/><Button Name="Help" Style="{StaticResource link}" Content="OAuth clients  ↗"/><Button Name="GoogleAccess" Style="{StaticResource link}" Content="Permissions  ↗"/></WrapPanel>
- </StackPanel></Border>
+ </StackPanel></Expander></Border>
+ <Button Name="CancelLogin" Content="Cancel sign-in" Margin="0,10,0,0" HorizontalAlignment="Left" Visibility="Collapsed"/>
 </StackPanel>
 <StackPanel Name="QueuePage" Visibility="Collapsed">
  <StackPanel Name="GeneratedQueue"/>
@@ -292,7 +391,7 @@
      <DockPanel Margin="0,0,0,12">
       <Button Name="PickBundle" DockPanel.Dock="Right" Content="Local clips" Margin="8,0,0,0" ToolTip="Choose a folder of MP4 clips or an info.json bundle"/>
       <Button Name="ClearBundle" DockPanel.Dock="Right" Content="Clear" Visibility="Collapsed" Style="{StaticResource link}"/>
-      <TextBlock Name="InputBundle" Text="Source: TikTok + Gemini" Style="{StaticResource muted}" VerticalAlignment="Center"/>
+     <TextBlock Name="InputBundle" Text="Source: TikTok + Astra 6.3" Style="{StaticResource muted}" VerticalAlignment="Center"/>
      </DockPanel>
      <WrapPanel>
       <Button Name="MakerStart" Content="Generate" Style="{StaticResource primary}"/>

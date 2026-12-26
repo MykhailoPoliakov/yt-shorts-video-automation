@@ -172,7 +172,7 @@ public partial class MainUI {
  }
  void SetInput(string folder){
   inputFolder=folder;Show("ClearBundle",folder!=null);
-  L("InputBundle").Text=folder==null?"Source: TikTok + Gemini":"Offline: "+Path.GetFileName(folder);
+  if(folder==null)UpdateKey();else L("InputBundle").Text="Offline: "+Path.GetFileName(folder);
   L("InputBundle").ToolTip=folder;
   if(folder!=null){
    T("MakerCount").Text="1";

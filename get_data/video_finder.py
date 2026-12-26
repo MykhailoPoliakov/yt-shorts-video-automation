@@ -12,11 +12,14 @@ from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 if __package__:
-    from . import ledger
+    from . import astra, ledger
 else:
+    import astra
     import ledger
 
 FinderError = ledger.FinderError
+# Only Maker opts into Astra. Do not pass its key to ffmpeg or browser children.
+MAKER_KEY = os.environ.pop("MAKER_OPENAI_KEY", "").strip()
 
 
 ROOT = Path(__file__).resolve().parent
@@ -266,6 +269,12 @@ def review_candidate(candidate, theme, config, api_key):
     ):
         raise FinderError("Gemini returned an invalid segment; no links were saved.")
     return result
+
+
+def ai_request(body, api_key):
+    if MAKER_KEY:
+        return astra.request(body, MAKER_KEY)
+    return gemini_request(body, api_key)
 
 
 def gemini_request(body, api_key):

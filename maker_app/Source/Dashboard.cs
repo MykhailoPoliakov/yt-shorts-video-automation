@@ -22,7 +22,7 @@ static class Journal {
  internal static IEnumerable<string> Export(Data d){
   yield return Csv("channel_id","job_id","bundle_id","plan_id","video_id","topic","format","style","title",
     "status","scheduled_utc","published_utc","verified_utc","reviewed_utc","sha256","source_ids","sources",
-    "rights_evidence","duration_s","gemini_calls","estimated_usd","generation_s","window_h","origin","taken_utc",
+    "rights_evidence","duration_s","ai_calls","estimated_usd","generation_s","window_h","origin","taken_utc",
     "views","engaged_views","stayed_pct","avg_viewed_pct","avg_seconds","gained","lost","gained_per_1000_engaged");
   foreach(var j in d.Jobs){
    foreach(var m in j.Metrics.DefaultIfEmpty(new Measurement())){
@@ -63,10 +63,10 @@ public partial class MainUI {
    jobs.Count(j=>j.VerifiedPublic()),jobs.Count(j=>j.NeedsAttention())+bundles.Count(b=>b.Error!=null));
   try{
    var usage=Journal.Usage(MakerRoot(),DateTime.Today);
-   if(usage==null)usageLabel.Text="No generation report for today. Configure daily Gemini limits in get_data/config.json.";
+   if(usage==null)usageLabel.Text="No generation report for today. Configure daily AI limits in get_data/config.json.";
    else{
     double? cost=Pilot.Number(usage,"cost_usd"),done=Pilot.Number(usage,"completed");
-    usageLabel.Text="Today · Gemini "+Util.Str(usage,"ai_calls")+" / "+Util.Str(usage,"daily_ai_calls")+
+    usageLabel.Text="Today · AI "+Util.Str(usage,"ai_calls")+" / "+Util.Str(usage,"daily_ai_calls")+
      " calls    ·    "+Util.Str(usage,"completed")+" rendered    ·    "+Util.Str(usage,"failed")+" failed attempts\n"+
      (cost.HasValue?"Estimated $"+cost.Value.ToString("0.######")+(done>0?"  /  $"+(cost/done).Value.ToString("0.######")+" per render incl. failed attempts":""):
      "Cost unknown · set estimated_usd_per_call in get_data/config.json")+
@@ -99,7 +99,7 @@ public partial class MainUI {
   Btn(buttons,"Fetch due reports",()=>CollectAnalytics(true));
   Btn(buttons,"Export journal",ExportJournal);
   Btn(buttons,"Refresh",DashboardView);
-  if(data.Channels.Count==0)Btn(buttons,"Connect channel",()=>Page("Accounts"),true);
+  if(data.Channels.Count==0)Btn(buttons,"Connect channel",OpenChannelLogin,true);
   Text(host,"Channels",17,"#FAFAFA",true);
   channelStats=new StackPanel();host.Children.Add(channelStats);UpdateSummary();
   Text(host,"Performance · 24h / 72h",17,"#FAFAFA",true);
@@ -114,7 +114,7 @@ public partial class MainUI {
   foreach(var job in measured){
    StackPanel video;Card(host,out video);
    Text(video,job.Title,15,"#ECECF0",true);Text(video,NameOf(job)+"   ·   "+job.Video+"   ·   "+job.PublicationLabel(),13);
-   if(job.AiCalls.HasValue)Text(video,job.AiCalls+" Gemini calls · "+(job.CostUsd.HasValue?"$"+job.CostUsd.Value.ToString("0.######")+" est.":"unpriced")+" · "+Measurement.Print(job.ElapsedSeconds)+" s generation",12);
+   if(job.AiCalls.HasValue)Text(video,job.AiCalls+" AI calls · "+(job.CostUsd.HasValue?"$"+job.CostUsd.Value.ToString("0.######")+" est.":"unpriced")+" · "+Measurement.Print(job.ElapsedSeconds)+" s generation",12);
    foreach(var m in job.Metrics.OrderBy(m=>m.Hours))Text(video,m.Summary(),13);
    if(!String.IsNullOrEmpty(job.MetricsError))Text(video,job.MetricsError,13,"#FFB6BE");
    var row=new WrapPanel();video.Children.Add(row);
