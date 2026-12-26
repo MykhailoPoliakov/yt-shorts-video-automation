@@ -89,9 +89,9 @@ public partial class MainUI {
   On("RemoveYouTubeKey",()=>{
    if(Ask("Remove the YouTube API key from .env? Connected channels will stay signed in."))SaveYouTubeKey(null);
   });
-  On("CheckYouTubeKey",CheckYouTubeKey);
+  On("CheckYouTubeKey",()=>CheckYouTube(true));
  }
- string LoadYouTubeKey(string message=null){
+ string LoadYouTubeKey(){
   string key="",error=null;
   try{key=ApiKeyFile.YouTube.Read(makerEnv);}
   catch(Exception e){error=Util.Friendly(e);}
@@ -100,33 +100,16 @@ public partial class MainUI {
   B("SaveYouTubeKey").Content=saved?"Replace key":"Save key";
   L("YouTubeKeyHint").Text=saved?"Paste a new key to replace the saved key":"Paste your YouTube API key";
   var status=L("YouTubeKeyStatus");
-  status.Text=error??message??(saved?"Key loaded from .env":"No key saved in .env");
-  status.Foreground=Ink(error!=null?"#FFB6BE":message!=null?"#74E1B0":"#A4A5B0");
+  ShowStatus(status,"youtube",key,"Connected","Not set  ·  optional");
+  if(error!=null){status.Text="●  "+error;status.Foreground=Ink("#FFB6BE");}
   return key;
  }
  void SaveYouTubeKey(string input){
   ApiKeyFile.YouTube.Write(makerEnv,input);
   E<PasswordBox>("YouTubeKey").Clear();
   Show("Notice",false);
-  LoadYouTubeKey(input==null?"Key removed from .env":"Key saved to .env");
- }
- async void CheckYouTubeKey(){
-  string key=LoadYouTubeKey();
-  if(key=="")return;
-  var panel=E<StackPanel>("YouTubeKeyPanel");
-  var status=L("YouTubeKeyStatus");
-  panel.IsEnabled=false;status.Text="Checking with YouTube…";
-  using(var timeout=new CancellationTokenSource(TimeSpan.FromSeconds(15))){
-   try{
-    int count=await Task.Run(()=>Api.CheckYouTubeKey(wire,key,timeout.Token));
-    status.Text="Key verified  ·  "+count+" public video categories";
-    status.Foreground=Ink("#74E1B0");
-   }catch(Exception e){
-    status.Text=e is OperationCanceledException?"Check timed out. Try again.":Util.Friendly(e);
-    status.Foreground=Ink("#FFB6BE");
-   }
-   finally{panel.IsEnabled=true;}
-  }
+  CheckYouTube(true);
+  RenderConnections();
  }
 }
 }

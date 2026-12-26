@@ -18,7 +18,7 @@ ENGLISH = {"speech_language": "english", "text_language": "none", "kid_safe": Tr
 class TikTokFinderTests(unittest.TestCase):
     def setUp(self):
         self.config = load_config(Path(__file__).with_name("config.json"))
-        self.config.update({"clip_count": 1, "search_pages": 1, "tiktok_search_limit": 1,
+        self.config.update({"clip_count": 1, "tiktok_search_limit": 1,
                             "min_video_seconds": 1, "max_clip_seconds": 15, "tiktok_max_clip_seconds": 15,
                             "max_tiktok_scrolls": 0, "visual_dedup": False})
 
@@ -171,7 +171,7 @@ class TikTokFinderTests(unittest.TestCase):
                 with self.assertRaisesRegex(FinderError, "invalid search phrases"):
                     finder.generate_search_queries("theme", 4, self.config, "key")
 
-    def test_sends_downloaded_video_to_gemini_and_validates_review(self):
+    def test_sends_downloaded_video_for_review_and_validates_it(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp:
             video = Path(temp) / "1.mp4"
             video.write_bytes(b"video")
@@ -215,12 +215,12 @@ class TikTokFinderTests(unittest.TestCase):
         self.assertTrue(finder.suitable_review({**ENGLISH, "speech_language": "none", "text_language": "english"}))
         self.assertFalse(finder.suitable_review({}))
 
-    def test_missing_gemini_key_fails_before_creating_output(self):
+    def test_missing_openai_key_fails_before_creating_output(self):
         with tempfile.TemporaryDirectory(dir=Path(__file__).parent) as temp:
             root = Path(temp)
             with patch.object(finder, "ROOT", root), \
                     patch.object(finder, "get_api_key", return_value=""):
-                with self.assertRaisesRegex(FinderError, "GEMINI_API_KEY"):
+                with self.assertRaisesRegex(FinderError, "OPENAI_API_KEY"):
                     finder.find_and_download("theme", self.config)
             self.assertFalse((root / "output").exists())
 
@@ -583,9 +583,9 @@ class TikTokFinderTests(unittest.TestCase):
                     patch.object(finder, "video_duration", return_value=12), \
                     patch.object(finder, "review_video", side_effect=[
                         {"accepted": True, "reason": "gameplay", "title": "Hallway"},
-                        FinderError("Gemini failed"),
+                        FinderError("AI failed"),
                     ]), contextlib.redirect_stdout(io.StringIO()):
-                with self.assertRaisesRegex(FinderError, "Gemini failed"):
+                with self.assertRaisesRegex(FinderError, "AI failed"):
                     finder.find_and_download("theme", config)
             self.assertEqual(list((root / "output").iterdir()), [])
 

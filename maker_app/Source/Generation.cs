@@ -20,12 +20,19 @@ internal sealed class TextStyleChoice : Choice {
   Heading=new CroppedBitmap(Preview,new Int32Rect(0,0,Preview.PixelWidth,(int)Math.Round(Preview.PixelHeight*0.19)));
  }
 }
+internal sealed class MakerRun {
+ internal string Name,Title,Args;
+}
 internal sealed class GeneratedBundle {
  internal string Folder,Video,Title,Error,Owner,Id,PlanId,Theme,Format,Style;
 }
+public partial class Data { public bool DetailedLog; }
 public partial class MainUI {
  Process makerProcess;
  bool makerStopping, generatedReady;
+ // Python marks debugging lines with this prefix (see get_data/video_finder.py).
+ const string DetailPrefix="[debug] ";
+ readonly StringBuilder shortLog=new StringBuilder(), detailedLog=new StringBuilder();
 #if TEST
  string testProjectRoot;
 #endif
@@ -56,12 +63,13 @@ public partial class MainUI {
   }
   throw new Exception("Could not find the create_video and get_data project folders.");
  }
+ static string MakerScript(string root){return "-u -X utf8 "+QuoteArg(Path.Combine(root,"create_video","maker.py"))+" -v";}
  string MakerArguments(string root,string topic,int count){
   string style=(string)E<ListBox>("MakerTextStyle").SelectedValue;
   var recipe=ReadRecipe();
   if(inputFolder!=null&&(topic==""||count!=1))throw new Exception("Choose a topic and one video for local generation.");
   if(activeSlot!=null&&(count!=1||activeSlot.Owner!=Destination()))throw new Exception("A planner slot is for one video on the selected channel.");
-  string args="-u -X utf8 "+QuoteArg(Path.Combine(root,"create_video","maker.py"));
+  string args=MakerScript(root);
   if(inputFolder==null)args+=(topic==""?" --auto":topic.StartsWith("-")?"":" "+QuoteArg(topic))+" -b";
   else args+=" --offline --from-folder "+QuoteArg(inputFolder);
   args+=" -c "+count.ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -71,6 +79,15 @@ public partial class MainUI {
   if(inputFolder!=null||topic.StartsWith("-"))args+=" -- "+QuoteArg(topic);
   return args;
  }
+ static bool HasTheme(Channel c){return c.Recipe!=null&&!String.IsNullOrWhiteSpace(c.Recipe.Topic);}
+ // The theme is the niche, so AI picks a different topic within it for every video.
+ List<MakerRun> ChannelRuns(string root,int count){
+  return data.Channels.Where(HasTheme).Select(c=>new MakerRun{Name=c.Name,
+   Title=c.Name+"  ·  "+c.Recipe.Topic.Trim(),
+   Args=MakerScript(root)+" --auto -b -c "+count.ToString(System.Globalization.CultureInfo.InvariantCulture)+
+    " --channel-id "+QuoteArg(c.Id)+c.Recipe.Arguments()+" --text-style "+(c.Recipe.Style??"classic")+
+    " -- "+QuoteArg(c.Recipe.Topic.Trim())}).ToList();
+ }
  void InitMaker(){
   var styles=E<ListBox>("MakerTextStyle");
   styles.ItemsSource=new[]{new TextStyleChoice("classic","Classic"),new TextStyleChoice("podium","Podium"),
@@ -78,17 +95,41 @@ public partial class MainUI {
   styles.SelectedIndex=0;
   styles.SelectionChanged+=(s,e)=>{if(styles.SelectedIndex<0)styles.SelectedIndex=0;};
   On("MakerStart",StartMaker);
+  On("MakerAll",StartAllChannels);
   On("MakerStop",StopMaker);
+  var detailed=E<CheckBox>("DetailedLog");
+  detailed.IsChecked=data.DetailedLog;
+  RoutedEventHandler change=(s,e)=>Try(()=>{data.DetailedLog=detailed.IsChecked==true;ShowLog();Save();});
+  detailed.Checked+=change;detailed.Unchecked+=change;
+  ShowLog();
  }
  void MakerLine(string text){
   if(String.IsNullOrWhiteSpace(text))return;
   Win.Dispatcher.BeginInvoke(new Action(()=>{
-   var log=T("MakerLog");
-   log.AppendText(text+Environment.NewLine);
-   if(log.Text.Length>12000)log.Text=log.Text.Substring(log.Text.Length-10000);
-   log.ScrollToEnd();
+   AddLog(text);
    if(text.TrimStart().StartsWith("Saved: ",StringComparison.Ordinal)&&page=="Queue")RenderJobs();
   }));
+ }
+ static void KeepLog(StringBuilder log,string line){
+  log.AppendLine(line);
+  if(log.Length>300000)log.Remove(0,log.Length-250000);
+ }
+ void AddLog(string text){
+  string detail=DateTime.Now.ToString("HH:mm:ss  ",System.Globalization.CultureInfo.InvariantCulture)+text;
+  bool hidden=text.StartsWith(DetailPrefix,StringComparison.Ordinal);
+  KeepLog(detailedLog,detail);
+  if(!hidden)KeepLog(shortLog,text);
+  if(hidden&&!data.DetailedLog)return;
+  var box=T("MakerLog");
+  if(box.Text.Length>300000){ShowLog();return;}
+  box.AppendText((data.DetailedLog?detail:text)+Environment.NewLine);
+  box.ScrollToEnd();
+ }
+ void ShowLog(){
+  var box=T("MakerLog");
+  box.Text=(data.DetailedLog?detailedLog:shortLog).ToString();
+  box.Height=data.DetailedLog?280:140;
+  box.ScrollToEnd();
  }
  void StopMaker(){
   if(makerProcess==null||makerProcess.HasExited)return;
@@ -100,46 +141,81 @@ public partial class MainUI {
    if(stop.ExitCode!=0&&!makerProcess.HasExited)throw new Exception("Could not stop generation: "+output+" "+error);
   }
  }
- async void StartMaker(){
-  if(makerProcess!=null){Notice("A generation batch is already running.",true);return;}
-  int count;
+ bool ReadCount(out int count){
+  count=0;
+  if(makerProcess!=null){Notice("A generation batch is already running.",true);return false;}
   if(!Int32.TryParse(T("MakerCount").Text.Trim(),out count)||count<1||count>100){
-   Notice("Enter a video count from 1 to 100.",true);return;
+   Notice("Enter a video count from 1 to 100.",true);return false;
   }
+  return true;
+ }
+ void StartMaker(){
+  int count;if(!ReadCount(out count))return;
   try{
    string root=MakerRoot();
-   string python=Path.Combine(root,"create_video",".venv","Scripts","python.exe");
-   if(!File.Exists(python))throw new Exception("Python environment not found. Follow the setup instructions in the README.");
    string topic=T("MakerTopic").Text.Trim();
    string args=MakerArguments(root,topic,count);
    var slot=activeSlot;
    if(slot!=null&&ReadGeneratedBundles(Path.Combine(root,"create_video","output")).Any(b=>b.PlanId==slot.Id&&b.Error==null))
     throw new Exception("This slot already has a video. Open it from Queue.");
-   var process=new Process{StartInfo=new ProcessStartInfo(python,args){
-    WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
-    RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}};
-   process.StartInfo.EnvironmentVariables["PYTHONUNBUFFERED"]="1";
-   if(inputFolder==null){
+   RunMaker(root,new List<MakerRun>{new MakerRun{Args=args}},inputFolder==null,slot);
+  }catch(Exception e){Notice(Util.Friendly(e),true);}
+ }
+ void StartAllChannels(){
+  int count;if(!ReadCount(out count))return;
+  try{
+   if(inputFolder!=null)throw new Exception("Clear the local clips first. Channel themes use TikTok search.");
+   string root=MakerRoot();
+   var runs=ChannelRuns(root,count);
+   if(runs.Count==0)throw new Exception("Set a theme for at least one channel on the Channels page.");
+   string list=String.Join("\n",data.Channels.Where(HasTheme).Select(c=>"•  "+c.Name+"  —  "+c.Recipe.Topic.Trim()+
+    "  ("+Recipe.Formats.First(f=>f.Id==c.Recipe.Format).Title+")"));
+   var skipped=data.Channels.Where(c=>!HasTheme(c)).Select(c=>c.Name).ToList();
+   if(skipped.Count>0)list+="\n\nSkipped, no theme: "+String.Join(", ",skipped);
+   if(!Ask("Make "+count+" video(s) for each of these channels?\n\n"+list+"\n\nOpenAI API charges apply.","Generate for all channels"))return;
+   RunMaker(root,runs,true,null);
+  }catch(Exception e){Notice(Util.Friendly(e),true);}
+ }
+ async void RunMaker(string root,List<MakerRun> runs,bool online,PlanSlot slot){
+  try{
+   string python=Path.Combine(root,"create_video",".venv","Scripts","python.exe");
+   if(!File.Exists(python))throw new Exception("Python environment not found. Follow the setup instructions in the README.");
+   if(online){
     UpdateKey();
     if(String.IsNullOrEmpty(astraKey)){OpenAstraSettings();Notice("Add an OpenAI API key for Astra first.",true);return;}
-    process.StartInfo.EnvironmentVariables["MAKER_OPENAI_KEY"]=astraKey;
    }
-   process.OutputDataReceived+=(s,e)=>MakerLine(e.Data);
-   process.ErrorDataReceived+=(s,e)=>MakerLine(e.Data);
-   T("MakerLog").Clear();Show("MakerLogPanel",true);
+   T("MakerLog").Clear();shortLog.Clear();detailedLog.Clear();Show("MakerLogPanel",true);
    E<System.Windows.Controls.Expander>("MakerLogPanel").IsExpanded=true;makerStopping=false;
-   if(!process.Start())throw new Exception("Could not start generation.");
-   makerProcess=process;B("MakerStart").IsEnabled=false;E<ListBox>("MakerTextStyle").IsEnabled=false;Show("MakerStop",true);
-   process.BeginOutputReadLine();process.BeginErrorReadLine();
-   await Task.Run(()=>process.WaitForExit());
+   var unfinished=new List<string>();
+   foreach(var run in runs){
+    var process=new Process{StartInfo=new ProcessStartInfo(python,run.Args){
+     WorkingDirectory=root,UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true,
+     RedirectStandardError=true,StandardOutputEncoding=Encoding.UTF8,StandardErrorEncoding=Encoding.UTF8}};
+    process.StartInfo.EnvironmentVariables["PYTHONUNBUFFERED"]="1";
+    if(online)process.StartInfo.EnvironmentVariables["MAKER_OPENAI_KEY"]=astraKey;
+    process.OutputDataReceived+=(s,e)=>MakerLine(e.Data);
+    process.ErrorDataReceived+=(s,e)=>MakerLine(e.Data);
+    if(!process.Start())throw new Exception("Could not start generation.");
+    makerProcess=process;B("MakerStart").IsEnabled=B("MakerAll").IsEnabled=false;
+    E<ListBox>("MakerTextStyle").IsEnabled=false;Show("MakerStop",true);
+    if(run.Title!=null)AddLog("=== "+run.Title+" ===");
+    AddLog(DetailPrefix+"app: "+python+" "+run.Args);
+    process.BeginOutputReadLine();process.BeginErrorReadLine();
+    await Task.Run(()=>process.WaitForExit());
+    AddLog(DetailPrefix+"app: exit code "+process.ExitCode);
+    if(process.ExitCode!=0)unfinished.Add(run.Name);
+    process.Dispose();makerProcess=null;
+    if(makerStopping)break;
+   }
    if(makerStopping){Notice("Generation stopped. Completed videos remain in the queue.");return;}
-   if(process.ExitCode!=0)throw new Exception("Batch did not finish. Check the log; completed videos remain in the queue.");
+   if(unfinished.Count>0)throw new Exception((unfinished[0]==null?"Batch did not finish.":"Not finished: "+String.Join(", ",unfinished)+".")+
+    " Check the log; completed videos remain in the queue.");
    if(slot!=null&&activeSlot==slot)SetSlot(null);
    Notice("Generation complete. Review the videos in the queue.");
   }catch(Exception e){Notice(Util.Friendly(e),true);}
   finally{
    if(makerProcess!=null){makerProcess.Dispose();makerProcess=null;}
-   B("MakerStart").IsEnabled=true;E<ListBox>("MakerTextStyle").IsEnabled=true;Show("MakerStop",false);
+   B("MakerStart").IsEnabled=B("MakerAll").IsEnabled=true;E<ListBox>("MakerTextStyle").IsEnabled=true;Show("MakerStop",false);
    if(page=="Queue")RenderJobs();
    if(page=="Dashboard")DashboardView();
    if(page=="Planner")PlannerView();

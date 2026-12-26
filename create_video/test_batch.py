@@ -174,7 +174,9 @@ class BatchTests(unittest.TestCase):
         self.config.update(daily_ai_calls=1, estimated_usd_per_call=.1)
         (self.root / "get_data" / "config.json").write_text(json.dumps(self.config))
         with patch.object(maker.video_finder, "ai_request", maker.tiktok_finder.ai_request), \
-                patch.object(maker.video_finder, "urlopen", side_effect=TimeoutError()) as send:
+                patch.object(maker.video_finder.astra, "build_opener") as opener:
+            send = opener.return_value.open
+            send.side_effect = TimeoutError()
             self.assertEqual(maker.main(["--auto"]), 1)
             self.assertEqual(maker.main(["--auto"]), 1)
             send.assert_called_once()

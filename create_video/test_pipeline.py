@@ -116,7 +116,7 @@ class PipelineTests(unittest.TestCase):
                     with self.assertRaises(maker.video_finder.FinderError):
                         maker.generate_metadata("theme", ["Clip"], self.finder_config)
 
-    def test_repairs_tags_without_retrying_gemini(self):
+    def test_repairs_tags_without_retrying_ai(self):
         response = {"caption": "Who Got Away?", "title": "Title", "description": "Description",
                     "tags": [" #Roblox", "ROBLOX", None, "x" * 101, "scary clips"],
                     "hashtags": ["#bad tag", "#Shorts", "#shorts", "cats!", "#one", "#two"]}
@@ -134,6 +134,27 @@ class PipelineTests(unittest.TestCase):
     def test_tag_budget_counts_spaces_and_separators(self):
         tags = [str(i) + " " + "x" * 96 for i in range(5)]
         self.assertEqual(maker.clean_tags(tags + ["end"]), tags[:4] + ["end"])
+
+    def test_quick_is_ranked_with_three_clips(self):
+        self.finder_config.update(clip_count=5, min_video_seconds=60)
+        (self.root / "get_data" / "config.json").write_text(json.dumps(self.finder_config), encoding="utf-8")
+        (self.root / "create_video" / "config.json").write_text(json.dumps(self.render_config), encoding="utf-8")
+        seen = {}
+
+        def find(theme, config, **kwargs):
+            seen[config["format"]] = config
+            raise maker.video_finder.FinderError("stop before rendering")
+
+        with patch.object(maker, "ROOT", self.root), \
+                patch.object(maker.tiktok_finder, "find_and_download", side_effect=find):
+            for video_format in ("ranked", "quick"):
+                with self.assertRaises(maker.video_finder.FinderError):
+                    maker.make_short("Scary Roblox Clips", video_format=video_format)
+        ranked, quick = seen["ranked"], seen["quick"]
+        self.assertEqual((ranked["clip_count"], quick["clip_count"]), (5, 3))
+        self.assertEqual((ranked["min_video_seconds"], quick["min_video_seconds"]), (60, 36))
+        for key in ("min_clip_seconds", "max_clip_seconds", "tiktok_max_clip_seconds"):
+            self.assertEqual(quick[key], ranked[key])
 
     def test_metadata_failure_does_not_render_or_publish(self):
         self.configure(1)

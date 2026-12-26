@@ -24,13 +24,16 @@ class LedgerTests(unittest.TestCase):
 
     def test_before_request_and_failed_call_counts_against_shared_day(self):
         config = {"daily_ai_calls": 1, "estimated_usd_per_call": .02}
-        with patch.object(video_finder, "urlopen", side_effect=TimeoutError()) as send:
-            with self.assertRaisesRegex(ledger.FinderError, "reach Gemini"):
+        body = {"input": [], "schema": {}}
+        with patch.object(video_finder.astra, "build_opener") as opener:
+            send = opener.return_value.open
+            send.side_effect = TimeoutError()
+            with self.assertRaisesRegex(ledger.FinderError, "OpenAI response"):
                 with ledger.attempt(self.root, config, "plan", "first"):
-                    video_finder.gemini_request({"model": "x"}, "privateKey")
+                    video_finder.ai_request(body, "privateKey")
             with self.assertRaisesRegex(ledger.FinderError, "daily_ai_calls"):
                 with ledger.attempt(self.root, config, "render", "second"):
-                    video_finder.gemini_request({"model": "x"}, "privateKey")
+                    video_finder.ai_request(body, "privateKey")
         send.assert_called_once()
         summary = self.usage()
         self.assertEqual((summary["ai_calls"], summary["failed"], summary["cost_usd"]), (1, 2, .02))
@@ -60,12 +63,6 @@ class LedgerTests(unittest.TestCase):
             with self.assertRaisesRegex(ledger.FinderError, "daily_ai_calls"):
                 ledger.reserve_call()
         self.assertEqual(self.usage()["ai_calls"], 0)
-
-    def test_api_diagnostic_does_not_expose_keys(self):
-        body = io.BytesIO(b'{"error":{"message":"Failure: unknown key TOKEN"}}')
-        self.assertEqual(video_finder.api_error(body, "TOKEN"), "Failure: unknown key [redacted]")
-        for invalid in (b"[]", b"not-json", b'{"error":{"message":null}}'):
-            self.assertEqual(video_finder.api_error(io.BytesIO(invalid), "TOKEN"), "No details provided.")
 
     def test_single_writer_and_nested_finder(self):
         def second():

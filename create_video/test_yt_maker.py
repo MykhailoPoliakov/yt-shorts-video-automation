@@ -153,9 +153,6 @@ class MakerTests(unittest.TestCase):
             with self.assertRaisesRegex(yt_maker.MakerError, "narration"):
                 yt_maker.make_video(dict(self.config, subtitles=True, narration=["Only one"]),
                                     clips=["one.mp4", "two.mp4"], output=self.root / "bad.mp4")
-            with self.assertRaisesRegex(yt_maker.MakerError, "Quick"):
-                yt_maker.make_video(dict(self.config, format="quick", clip_count=3),
-                                    clips=["1.mp4", "2.mp4", "3.mp4"], output=self.root / "bad.mp4")
             encode.assert_not_called()
         self.assertFalse((self.root / "bad.mp4").exists())
         self.assertEqual(list(self.root.glob("render-*")), [])

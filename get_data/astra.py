@@ -1,7 +1,9 @@
-"""OpenAI Responses adapter for the desktop Maker's existing review schemas."""
+"""OpenAI Responses adapter for topics, search queries, clip reviews and metadata."""
 import base64
 import json
+import logging
 import re
+import time
 import uuid
 from urllib.error import HTTPError, URLError
 from urllib.request import build_opener, HTTPRedirectHandler, Request
@@ -12,22 +14,42 @@ else:
     import ledger
 
 
+log = logging.getLogger(__name__)
+log.addHandler(logging.NullHandler())
+
+
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args):
         return None
 
 
+def _redact(text, key):
+    return re.sub(r"sk-[A-Za-z0-9_*-]+", "sk-[redacted]", text.replace(key, "[redacted]"))
+
+
+def _error_details(error, key):
+    try:
+        body = error.read(4000).decode("utf-8", "replace")
+    except (OSError, AttributeError):
+        return ""
+    return " ".join(_redact(body, key).split())[:1000]
+
+
 def _send(path, key, payload=None, content_type="application/json", method="POST"):
     request = Request("https://api.openai.com/v1/" + path, data=payload, method=method,
                       headers={"Authorization": "Bearer " + key, "Content-Type": content_type})
+    started = time.monotonic()
     try:
         with build_opener(_NoRedirect).open(request, timeout=240) as response:
             result = json.load(response)
     except HTTPError as exc:
+        log.info("%s %s: HTTP %s %s", method, path, exc.code, _error_details(exc, key))
         raise ledger.FinderError(f"OpenAI {path.split('/')[0]} returned HTTP {exc.code}. "
                                  "Check API access and balance.") from None
-    except (URLError, OSError, ValueError):
+    except (URLError, OSError, ValueError) as exc:
+        log.info("%s %s failed: %s", method, path, _redact(repr(exc), key))
         raise ledger.FinderError("Could not read the OpenAI response.") from None
+    log.info("%s %s: %.1fs", method, path, time.monotonic() - started)
     if not isinstance(result, dict):
         raise ledger.FinderError("Invalid OpenAI response.")
     return result
@@ -49,7 +71,7 @@ def _upload(key, video):
 
 
 def request(body, key):
-    schema = {**body["response_format"]["schema"], "additionalProperties": False}
+    schema = {**body["schema"], "additionalProperties": False}
     content = [{"type": "input_text", "text": item["text"]}
                for item in body["input"] if item["type"] == "text"]
     video = next((item for item in body["input"] if item["type"] == "video"), None)
@@ -60,6 +82,8 @@ def request(body, key):
         "input": [{"role": "user", "content": content}],
     }
     ledger.reserve_call()
+    log.info("Request (%s): %.600s", "video review" if video else "text",
+             " ".join(item["text"] for item in content))
     file_id = None
     try:
         if video:
@@ -77,8 +101,13 @@ def request(body, key):
                 # The upload also has a one-hour expiry if cleanup is interrupted.
                 pass
     output = response.get("output")
+    usage = response.get("usage")
+    if isinstance(usage, dict):
+        log.info("Tokens: %s in, %s out", usage.get("input_tokens"), usage.get("output_tokens"))
     if (response.get("status") != "completed" or not isinstance(output, list)
             or not all(isinstance(item, dict) for item in output)):
+        log.info("Response status %s: %s", response.get("status"),
+                 _redact(str(response.get("error") or response.get("incomplete_details")), key))
         raise ledger.FinderError("Astra did not complete the request.")
     if video:
         # A metadata-only read or diagnostic string isn't a visual review.
@@ -95,6 +124,7 @@ def request(body, key):
                                     for part in item["content"] if part["type"] == "output_text"))
         if not isinstance(result, dict):
             raise ValueError
+        log.info("Reply: %s", json.dumps(result, ensure_ascii=False))
         return result
     except (ValueError, KeyError, TypeError, AttributeError):
         raise ledger.FinderError("Astra returned an incomplete result.") from None

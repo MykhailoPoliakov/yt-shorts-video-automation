@@ -81,6 +81,13 @@ public partial class MainUI {
   SetInput(Path.GetDirectoryName(file));
   string local=MakerArguments("project","-topic",1);
   Tests.Must(local.Contains("--offline --from-folder")&&!local.Contains(" -b ")&&local.EndsWith(" -- \"-topic\""),"safe local CLI");
+  SetInput(null);
+  string theme=data.Channels[2].Recipe.Topic;data.Channels[2].Recipe.Topic=" ";
+  var runs=ChannelRuns("project",2);
+  data.Channels[2].Recipe.Topic=theme;
+  Tests.Must(runs.Count==9&&runs[0].Args.Contains("--auto -b -c 2 --channel-id \"channel0\" --format quick")&&
+   runs[1].Args.Contains("--format story")&&runs[1].Args.EndsWith(" -- \""+data.Channels[1].Recipe.Topic+"\"")&&
+   !runs.Any(r=>r.Args.Contains("\"channel2\"")),"each themed channel gets its own theme and profile");
   Page("Dashboard");Capture("dashboard",980,710);
   planOwner="channel0";Page("Planner");Capture("planner",980,710);
   OpenFinished(file);

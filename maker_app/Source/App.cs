@@ -21,7 +21,7 @@ using Microsoft.Win32;
 namespace Kadr {
 public partial class MainUI {
  public Window Win;public Grid Root;
- Data data; Vault vault; string jsonFile,videoFile,thumbFile,activeId;
+ Data data; Vault vault; string videoFile,thumbFile,activeId;
  bool busy,connecting,quitting; CancellationTokenSource op;
  IWire wire=new Wire();
  public T E<T>(string name) where T:class {return (T)Root.FindName(name);}
@@ -92,7 +92,7 @@ public partial class MainUI {
   On("PickFile",chooseVideo);On("ReplaceFile",chooseVideo);Drop("FileDrop",SelectFile);
   On("PickImage",()=>Pick("Thumbnail|*.jpg;*.jpeg;*.png",SelectImage));Drop("ImageDrop",SelectImage);On("RemoveImage",()=>SelectImage(null));
   On("Connect",()=>Connect(null));On("CancelLogin",()=>{if(connecting&&op!=null)op.Cancel();});
-  InitExtra();InitStudio();InitMaker();InitPilot();On("Submit",Submit);On("AbortEdit",()=>Edit(null));
+  InitExtra();InitStudio();InitMaker();InitPilot();InitConnections();On("Submit",Submit);On("AbortEdit",()=>Edit(null));
   C("ChannelPick").SelectionChanged+=(s,e)=>{FillOptions();UpdateBinding();};
   T("Title").TextChanged+=(s,e)=>L("TitleCount").Text=T("Title").Text.Length+" / 100";
   E<DatePicker>("Day").SelectedDate=DateTime.Today.AddDays(1);
@@ -113,7 +113,6 @@ public partial class MainUI {
   box.Drop+=(s,e)=>{var files=e.Data.GetData(DataFormats.FileDrop) as string[];if(files!=null&&files.Length>0)Try(()=>select(files[0]));};
  }
  void Pick(string filter,Action<string> a){var dlg=new OpenFileDialog{Filter=filter,CheckFileExists=true};if(dlg.ShowDialog(Win)==true)a(dlg.FileName);}
- void SelectJson(string path){if(!path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))throw new Exception("Select a JSON file.");jsonFile=path;L("JsonName").Text=Path.GetFileName(path);Show("Notice",false);}
  void SelectFile(string path){SelectFile(path,true);}
  void SelectFile(string path,bool analyze){
   if(revise!=null)throw new Exception("Finish rescheduling first.");
@@ -132,21 +131,17 @@ public partial class MainUI {
   E<Image>("Thumb").Source=img;thumbFile=path;Show("RemoveImage",path!=null);Show("ImageHint",path==null);
  }
  void OpenChannelLogin(){
-  Page("Accounts");
-  var login=E<Expander>("ChannelLogin");login.IsExpanded=true;
-  login.Dispatcher.BeginInvoke(new Action(()=>login.BringIntoView()));
+  OpenSettings();
+  var card=E<Border>("GoogleCard");
+  card.Dispatcher.BeginInvoke(new Action(()=>card.BringIntoView()));
  }
  public void Page(string name){
   Show("Notice",false);
   E<ScrollViewer>("Scroll").ScrollToTop();
   L("Heading").Text=name=="New"?(revise!=null?"Reschedule":"New Short"):name=="Queue"?"Upload queue":"Channels";
   Nav(name);
-  if(name=="Accounts"||name=="Setup")UpdateKey();
-  if(name!="Setup")E<PasswordBox>("AIKey").Clear();
-  if(name=="Accounts"){
-   AccountCards();
-   if(E<StackPanel>("YouTubeKeyPanel").IsEnabled)LoadYouTubeKey();
-  }else E<PasswordBox>("YouTubeKey").Clear();
+  if(name=="Accounts"||name=="Setup"){UpdateKey();AccountCards();}
+  if(name!="Setup"){E<PasswordBox>("AIKey").Clear();E<PasswordBox>("YouTubeKey").Clear();}
   RenderJobs();
   if(name=="Dashboard")DashboardView();
   if(name=="Planner")PlannerView();
@@ -183,12 +178,14 @@ public partial class MainUI {
   SyncBrandChannels();
   var host=E<StackPanel>("Channels");host.Children.Clear();
   foreach(var ch in data.Channels){
-   StackPanel box;Card(host,out box);Text(box,ch.Alias+"   /   "+ch.Name,18,"#FAFAFA",true);
+   StackPanel box;Card(host,out box);Text(box,ch.Label("   /   "),18,"#FAFAFA",true);
    Text(box,(String.IsNullOrEmpty(ch.Profile)?"":ch.Profile+"   ·   ")+ch.Id+"     ·     "+ch.Categories.Count+" categories     ·     "+ch.Lists.Count+" playlists",13);
+   ThemeEditor(box,ch);
    var row=new WrapPanel();box.Children.Add(row);
    Btn(row,"Create Short",()=>CreateFor(ch),true);
    Btn(row,"Plan",()=>{planOwner=ch.Id;Page("Planner");});
    Btn(row,"Refresh",()=>Connect(ch)).IsEnabled=!busy&&!connecting;
+   if(connecting&&!applyingBrand)Btn(row,"Cancel",()=>{if(op!=null)op.Cancel();});
    Btn(row,"Disconnect",()=>{
     if(data.Jobs.Any(t=>t.Owner==ch.Id&&(!t.Committed||t.Key==revise)))throw new Exception("Finish or remove pending jobs for this channel first.");
     if(Ask("Disconnect and remove local jobs, metrics and drafts? Fingerprints will be retained to prevent duplicates. YouTube schedules will NOT be cancelled. Revoke access in Google settings if needed.")){
@@ -198,19 +195,24 @@ public partial class MainUI {
    }).IsEnabled=!busy&&!connecting;
   }
   B("Connect").IsEnabled=!busy&&!connecting;Show("CancelLogin",connecting&&!applyingBrand);
+  RenderConnections();
  }
  async void Connect(Channel refresh){
   if(revise!=null){Notice("Finish rescheduling first.",true);return;}
   if(connecting||busy){Notice("Wait for the upload or pause it.",true);return;}
   try{
-   var ch=refresh??Auth.Read(T("Alias").Text,jsonFile);
+   var ch=refresh;
+   if(ch==null){
+    if(String.IsNullOrEmpty(data.GoogleClient))throw new Exception("Add your Google OAuth client JSON in Settings first.");
+    ch=new Channel{Alias="",Client=data.GoogleClient,Secret=data.GoogleSecret};
+   }
    string youtubeKey=LoadYouTubeKey();
    bool manual=E<CheckBox>("Manual").IsChecked==true;
    if(refresh==null){ch.Profile=T("Profile").Text.Trim();ch.RequestAnalytics=Checked("AnalyticsConsent");}
    connecting=true;op=new CancellationTokenSource();var ct=op.Token;AccountCards();
    Notice(refresh==null?"Waiting for Google sign-in in your browser…":"Refreshing YouTube data…");
    await Task.Run(()=>{
-    if(refresh==null)Auth.Login(ch,wire,ct,manual?new Action<string>(url=>Win.Dispatcher.Invoke(new Action(()=>{authLink=url;Show("CopyAuth",true);Notice("Copy the link and open it in the browser profile "+ch.Profile+" on this PC.");}))):null);
+    if(refresh==null)Auth.Login(ch,wire,ct,manual?new Action<string>(url=>Win.Dispatcher.Invoke(new Action(()=>{authLink=url;Show("CopyAuth",true);Notice("Copy the link and open it in "+(ch.Profile==""?"the browser you want":"the browser profile "+ch.Profile)+" on this PC.");}))):null);
     var api=new Api(ch,wire,ct,()=>Win.Dispatcher.Invoke(Save));
     api.Identity();api.Options(youtubeKey);
    });
@@ -221,14 +223,16 @@ public partial class MainUI {
      ch.PreferredCategory=old.PreferredCategory;ch.PreferredList=old.PreferredList;ch.PreferredZone=old.PreferredZone;ch.PreferredTime=old.PreferredTime;
      ch.Lang=old.Lang;ch.Targets=old.Targets;ch.Lead=old.Lead;ch.Audience=old.Audience;ch.Artificial=old.Artificial;ch.Notify=old.Notify;
      ch.Recipe=old.Recipe;
+     if(old.Alias!=old.Name)ch.Alias=old.Alias;
      if(String.IsNullOrEmpty(ch.Profile))ch.Profile=old.Profile;data.Channels.Remove(old);
     }
     T("Profile").Clear();
-    data.Channels.Add(ch);T("Alias").Clear();jsonFile=null;L("JsonName").Text="Drop JSON here";E<CheckBox>("AnalyticsConsent").IsChecked=false;
+    data.Channels.Add(ch);E<CheckBox>("AnalyticsConsent").IsChecked=false;
    }
+   checks["channel:"+ch.Id]=new Check{Key=ch.Refresh,Ok=true,Detail="sign-in is valid"};
    Save();FillChannels(ch.Id);
-   bool returnToKit=refresh==null&&brand!=null&&page=="Accounts"&&!posting;
-   Page(refresh==null&&!returnToKit?"New":"Accounts");
+   bool returnToKit=refresh==null&&brand!=null&&!posting;
+   Page(refresh!=null||returnToKit?"Accounts":posting?"New":"Setup");
    if(returnToKit){C("BrandChannel").SelectedItem=ch;C("BrandChannel").BringIntoView();}
    Notice("Channel "+ch.Name+" is ready. YouTube data refreshed.");
   }catch(Exception e){Notice(Util.Friendly(e),true);}
@@ -265,7 +269,7 @@ public partial class MainUI {
   j.Local=t.ToString("dd.MM.yyyy HH:mm 'UTC'zzz");Util.CheckTime(j);
  }
  string revise;
- string NameOf(Job j){var x=data.Channels.FirstOrDefault(c=>c.Id==j.Owner);return x==null?j.Owner:x.Alias+"  /  "+x.Name;}
+ string NameOf(Job j){var x=data.Channels.FirstOrDefault(c=>c.Id==j.Owner);return x==null?j.Owner:x.Label("  /  ");}
  Job Copy(Job a){return new System.Web.Script.Serialization.JavaScriptSerializer().Deserialize<Job>(Util.Json(a));}
  void Submit(){
   if(connecting)throw new Exception("Finish Google sign-in first.");

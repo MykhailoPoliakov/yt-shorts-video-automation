@@ -17,7 +17,7 @@ public partial class MainUI {
  bool applyingBrand;
 
  void OpenAstraSettings(){
-  Page("Setup");E<PasswordBox>("AIKey").Focus();
+  OpenSettings();E<PasswordBox>("AIKey").Focus();
  }
  void InitBranding(){
   On("GetAstraKey",()=>Open("https://platform.openai.com/api-keys"));
@@ -147,9 +147,7 @@ public partial class MainUI {
   var channel=C("BrandChannel").SelectedItem as Channel;
   if(channel==null||!data.Channels.Contains(channel)){
    BrandStatus("Select a connected channel first.",true);
-   if(data.Channels.Count==0){
-    var login=E<Expander>("ChannelLogin");login.IsExpanded=true;login.BringIntoView();
-   }
+   if(data.Channels.Count==0)OpenChannelLogin();
    return;
   }
   var changes=new J();

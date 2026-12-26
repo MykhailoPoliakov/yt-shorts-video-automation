@@ -18,11 +18,13 @@ from urllib.parse import urlencode, urljoin, urlsplit
 
 if __package__:
     from . import ledger, similarity
-    from .video_finder import FinderError, MAKER_KEY, ROOT, console_text, ai_request, get_api_key, load_config
+    from .video_finder import (FinderError, MAKER_KEY, MISSING_KEY, ROOT, console_text, ai_request,
+                               enable_debug_log, get_api_key, load_config)
 else:
     import ledger
     import similarity
-    from video_finder import FinderError, MAKER_KEY, ROOT, console_text, ai_request, get_api_key, load_config
+    from video_finder import (FinderError, MAKER_KEY, MISSING_KEY, ROOT, console_text, ai_request,
+                              enable_debug_log, get_api_key, load_config)
 
 
 VIDEO_PATH = re.compile(r"^/@([A-Za-z0-9._-]+)/video/(\d+)$")
@@ -103,12 +105,7 @@ def generate_search_queries(theme, count, config, api_key, excluded=()):
         f"{json.dumps(theme, ensure_ascii=False)}. Do not repeat these previous searches: "
         f"{json.dumps(sorted(excluded), ensure_ascii=False)}."
     )
-    result = ai_request({
-        "model": config["gemini_model"],
-        "input": [{"type": "text", "text": prompt}],
-        "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
-        "store": False,
-    }, api_key)
+    result = ai_request({"input": [{"type": "text", "text": prompt}], "schema": schema}, api_key)
     queries = result.get("queries")
     if not isinstance(queries, list) or not queries or not all(
         isinstance(query, str) and query.strip() and len(query) <= 160
@@ -149,7 +146,7 @@ def wait_for_verification(page, links, search_url, timeout_error):
         raise FinderError("TikTok did not show results after waiting. Retry with -b.") from error
 
 
-def search_browser(page, theme, config, gemini_key, timeout_error, *, show_browser=None):
+def search_browser(page, theme, config, api_key, timeout_error, *, show_browser=None):
     seen = set()
     broader = re.sub(r"\b(?:clips?|moments?|videos?)\b", "", theme, flags=re.IGNORECASE)
     broader = " ".join(broader.split()) or theme
@@ -160,9 +157,9 @@ def search_browser(page, theme, config, gemini_key, timeout_error, *, show_brows
     if config.get("vary_search"):
         queries.extend([f"{broader} English", f"{broader} funny reactions"])
         random.shuffle(queries)
-    limit = config.get("tiktok_search_limit", config["search_pages"])
+    limit = config.get("tiktok_search_limit", 50)
     if not english_text(theme):
-        queries = generate_search_queries(theme, min(limit, 6), config, gemini_key)
+        queries = generate_search_queries(theme, min(limit, 6), config, api_key)
     used_queries = set()
     generated = 0
     results_seen = False
@@ -171,7 +168,7 @@ def search_browser(page, theme, config, gemini_key, timeout_error, *, show_brows
             if generated >= 2:
                 break
             queries = list(generate_search_queries(
-                theme, limit - len(used_queries), config, gemini_key, tuple(sorted(used_queries))
+                theme, limit - len(used_queries), config, api_key, tuple(sorted(used_queries))
             ))
             generated += 1
             if not queries:
@@ -234,7 +231,7 @@ def search_browser(page, theme, config, gemini_key, timeout_error, *, show_brows
         raise FinderError("No TikTok results. Retry with -b to check the browser.")
 
 
-def search_candidates(theme, config, gemini_key):
+def search_candidates(theme, config, api_key):
     try:
         from playwright.sync_api import Error as BrowserError, TimeoutError as BrowserTimeoutError, sync_playwright
     except ImportError as error:
@@ -251,7 +248,7 @@ def search_candidates(theme, config, gemini_key):
                 return context.pages[0] if context.pages else context.new_page()
 
             visible = config.get("visible_browser", False)
-            yield from search_browser(open_page(visible), theme, config, gemini_key, BrowserTimeoutError,
+            yield from search_browser(open_page(visible), theme, config, api_key, BrowserTimeoutError,
                                       show_browser=None if visible else open_page)
     except BrowserError as error:
         raise FinderError(f"TikTok browser failed: {error}") from error
@@ -285,7 +282,7 @@ def suitable_review(review):
 
 
 def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
-    # Keep the entire inline request below AI's 20 MB recommendation.
+    # Send a smaller proxy of large clips to limit upload size and cost.
     max_bytes = 14 * 1024 * 1024
     if path.stat().st_size > max_bytes:
         proxy = path.with_name("review-proxy.mp4")
@@ -304,7 +301,7 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
             raise FinderError(f"Could not prepare video for AI: {error.stderr.strip()}") from error
         path = proxy
         if path.stat().st_size > max_bytes:
-            raise FinderError("Video is too large for AI's inline review after compression.")
+            raise FinderError("Video is too large for AI review after compression.")
     language = {"type": "string", "enum": ["english", "none", "other", "mixed", "unknown"]}
     schema = {
         "type": "object",
@@ -341,12 +338,7 @@ def review_video(path, theme, config, api_key, *, ffmpeg="ffmpeg"):
         {"type": "text", "text": prompt},
         {"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(path.read_bytes()).decode("ascii")},
     ]
-    body = {
-        "model": config["gemini_model"],
-        "input": content,
-        "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
-        "store": False,
-    }
+    body = {"input": content, "schema": schema}
     for attempt in range(2):
         result = ai_request(body, api_key)
         if (type(result.get("accepted")) is not bool or not isinstance(result.get("reason"), str)
@@ -538,9 +530,9 @@ def find_and_download(theme, config, *, ffmpeg="ffmpeg", ffprobe="ffprobe"):
 def _find(theme, config, ffmpeg, ffprobe, job):
     if not theme.strip():
         raise FinderError("Theme must not be empty.")
-    api_key = MAKER_KEY or get_api_key("GEMINI_API_KEY")
+    api_key = MAKER_KEY or get_api_key()
     if not api_key:
-        raise FinderError("Set GEMINI_API_KEY in get_data\\.env or the environment; see README.md.")
+        raise FinderError(MISSING_KEY)
     target = config.get("min_video_seconds", 1)
     max_seconds = config.get("tiktok_max_clip_seconds", config["max_clip_seconds"])
     if target > config["clip_count"] * max_seconds:
@@ -559,9 +551,11 @@ def _find(theme, config, ffmpeg, ffprobe, job):
         margin = min(0.1 * config["clip_count"],
                      max(0, config["clip_count"] * max_seconds - target))
         candidates = stack.enter_context(closing(search_candidates(theme.strip(), config, api_key)))
+        print("  Searching TikTok...", flush=True)
         for checked, candidate in enumerate(candidates, 1):
             video_id = candidate["url"].rsplit("/", 1)[-1]
             if video_id in used_ids:
+                log.info("Skipped already used video %s", video_id)
                 continue
             used_ids.add(video_id)
             if checked % 25 == 0:
@@ -581,6 +575,7 @@ def _find(theme, config, ffmpeg, ffprobe, job):
                 video = work / "video" / "1.mp4"
                 digest = fingerprint(video)
                 if digest in used_hashes:
+                    log.info("Skipped duplicate file")
                     continue
                 used_hashes.add(digest)
                 duration = video_duration(video, ffprobe)
@@ -602,11 +597,12 @@ def _find(theme, config, ffmpeg, ffprobe, job):
                     log.info("Skipped near-identical footage")
                     continue
                 reviewed += 1
+                log.info("Reviewing %.1fs clip (%d/%d)", duration, reviewed, config["max_ai_reviews"])
                 try:
                     review = review_video(video, theme.strip(), config, api_key, ffmpeg=ffmpeg)
                 except VideoFiltered as error:
                     review = {"accepted": False, "reason": str(error)}
-                log.info("Review: %s", review["reason"])
+                log.info("%s: %s", "Accepted" if review["accepted"] else "Rejected", review["reason"])
                 if review["accepted"]:
                     accepted_path = staging / f"accepted-{uuid.uuid4().hex}.mp4"
                     video.rename(accepted_path)
@@ -650,7 +646,7 @@ def main(argv=None):
     parser.add_argument("-v", "--verbose", action="store_true", help="Show search and download details.")
     args = parser.parse_args(argv)
     if args.verbose:
-        logging.basicConfig(level=logging.INFO, format="%(message)s")
+        enable_debug_log()
     try:
         config = load_config(args.config)
         config["visible_browser"] = args.browser

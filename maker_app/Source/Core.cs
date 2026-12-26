@@ -27,7 +27,9 @@ public partial class Channel {
  public List<Choice> Categories=new List<Choice>(),Lists=new List<Choice>();
  [ScriptIgnore] public string Access;
  [ScriptIgnore] public DateTime Until;
- public override string ToString(){return Alias+"  ·  "+Name;}
+ // Alias follows the YouTube channel name unless an earlier version stored a custom one.
+ public string Label(string separator){return String.IsNullOrEmpty(Alias)||Alias==Name?Name:Alias+separator+Name;}
+ public override string ToString(){return Label("  ·  ");}
 }
 public partial class Job {
  public string Lang,Targets,Created,SourceFile;

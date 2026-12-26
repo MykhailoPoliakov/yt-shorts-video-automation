@@ -121,18 +121,73 @@
 <UniformGrid Columns="7" Name="Dates"/><WrapPanel Name="Legend" Margin="5,8,0,15"/><StackPanel Name="Agenda"/></StackPanel>
 
 <StackPanel Name="SetupPage">
+<DockPanel Margin="0,0,0,12">
+ <Button Name="CheckAll" DockPanel.Dock="Right" Content="Check all" Margin="10,0,0,0"/>
+ <TextBlock Style="{StaticResource muted}" VerticalAlignment="Center" Text="All keys and sign-ins in one place. Green means the service accepted it."/>
+</DockPanel>
 <Border Style="{StaticResource card}"><StackPanel>
-<DockPanel><Button Name="GetAstraKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get API key  ↗"/><TextBlock Style="{StaticResource h}" Text="GPT-6.3 Astra  /  OpenAI API"/></DockPanel>
-<TextBlock Style="{StaticResource muted}" Text="For channel design and Shorts. Online generation sends your topic, text and source clips to OpenAI. API charges apply. The key is saved as OPENAI_API_KEY in the local .env file (plain text)."/>
+<DockPanel><Button Name="GetAstraKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get API key  ↗"/><TextBlock Style="{StaticResource h}" Text="OpenAI API key  /  GPT-6.3 Astra"/></DockPanel>
+<TextBlock Name="AIStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+<TextBlock Style="{StaticResource muted}" Text="Needed for channel design and Shorts. Online generation sends your topic, text and source clips to OpenAI. API charges apply. Saved as OPENAI_API_KEY in the local .env file (plain text)."/>
 <WrapPanel Margin="0,12"><PasswordBox Name="AIKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveAI" Content="Save key" Margin="10,0"/><Button Name="ClearAI" Content="Remove key"/></WrapPanel>
-<TextBlock Name="AIStatus" Style="{StaticResource muted}" Margin="0,0,0,12"/>
 <CheckBox Name="UseAI" Style="{StaticResource switch}" Content="Generate a description during analysis"/>
 </StackPanel></Border>
 <Border Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
-<TextBlock Style="{StaticResource h}" Text="Google Cloud Translation"/>
-<TextBlock Style="{StaticResource muted}" Text="Translate titles and descriptions when translation languages are selected. Charges may apply."/>
-<WrapPanel Margin="0,12"><PasswordBox Name="TranslationKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveKey" Content="Save key" Margin="10,0"/><Button Name="ClearKey" Content="Remove key"/><Button Name="TranslateConsole" Margin="10,0" Content="API  ↗"/></WrapPanel>
-<TextBlock Name="KeyStatus" Style="{StaticResource muted}"/>
+<DockPanel><Button Name="Help" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Create one  ↗"/><TextBlock Style="{StaticResource h}" Text="Google OAuth client (JSON file)"/></DockPanel>
+<TextBlock Name="GoogleStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+<TextBlock Style="{StaticResource muted}" Text="Needed to upload. It tells Google which app is asking; your sign-in tells Google who you are. Add it once: in Google Cloud, create a Desktop app client and download its JSON."/>
+<Border Name="JsonDrop" AllowDrop="True" Margin="0,12,0,0" CornerRadius="7" Background="#26272E" Padding="10">
+ <DockPanel><Button Name="PickJson" Content="Select JSON" DockPanel.Dock="Right"/>
+ <TextBlock Name="JsonName" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/></DockPanel></Border>
+<WrapPanel Margin="0,8,0,0"><Button Name="Cloud" Style="{StaticResource link}" Content="Enable YouTube Data API v3  ↗"/></WrapPanel>
+</StackPanel></Border>
+<Border Name="GoogleCard" Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
+<TextBlock Style="{StaticResource h}" Text="YouTube channels"/>
+<TextBlock Style="{StaticResource muted}" Margin="0,0,0,10" Text="Sign in with the Google account that owns the channel. Maker takes the channel name from YouTube."/>
+<StackPanel Name="SignIns"/>
+<WrapPanel>
+ <Button Name="Connect" Style="{StaticResource primary}" Content="Sign in with Google"/>
+ <Button Name="CopyAuth" Visibility="Collapsed" Content="Copy sign-in link" Margin="10,0,0,0"/>
+ <Button Name="CancelLogin" Content="Cancel sign-in" Margin="10,0,0,0" Visibility="Collapsed"/>
+</WrapPanel>
+<Expander Header="Sign-in options" Foreground="#D0D0D0" Margin="0,12,0,0">
+ <StackPanel>
+  <CheckBox Name="AnalyticsConsent" Content="Request read-only YouTube Analytics access" Margin="0,8,0,0"/>
+  <CheckBox Name="Manual" Content="Open sign-in link in another browser" Margin="0,12,0,0"/>
+  <StackPanel Name="ProfileRow" Visibility="Collapsed">
+   <TextBlock Text="Browser profile (optional reminder)" Style="{StaticResource label}"/>
+   <TextBox Name="Profile" MaxLength="80"/>
+  </StackPanel>
+ </StackPanel>
+</Expander>
+<WrapPanel Margin="0,8,0,0"><Button Name="GoogleAccess" Style="{StaticResource link}" Content="Google permissions  ↗"/></WrapPanel>
+</StackPanel></Border>
+<Border Style="{StaticResource card}" Margin="0,12,0,0">
+  <StackPanel Name="YouTubeKeyPanel">
+   <DockPanel>
+    <Button Name="GetYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get a key  ↗"/>
+    <TextBlock Text="YouTube Data API v3 key" Style="{StaticResource h}"/>
+   </DockPanel>
+   <TextBlock Name="YouTubeKeyStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+   <TextBlock Style="{StaticResource muted}" Text="Optional, only for public data. It cannot upload. Saved as YOUTUBE_API_V3 in the local .env file (plain text)."/>
+   <DockPanel Margin="0,14,0,10">
+    <Button Name="SaveYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource primary}" Margin="10,0,0,0" MinWidth="118" IsEnabled="False" Content="Save key"/>
+    <Grid>
+     <PasswordBox Name="YouTubeKey" AutomationProperties.Name="YouTube API key" Background="#181818" Foreground="White" BorderBrush="#36373F" Padding="10,6" VerticalContentAlignment="Center"/>
+     <TextBlock Name="YouTubeKeyHint" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource muted}" Text="Paste your YouTube API key"/>
+    </Grid>
+   </DockPanel>
+   <StackPanel Orientation="Horizontal" Name="YouTubeKeyActions" Visibility="Collapsed">
+    <Button Name="CheckYouTubeKey" Style="{StaticResource link}" Content="Check key" Margin="0,0,8,0"/>
+    <Button Name="RemoveYouTubeKey" Style="{StaticResource link}" Content="Remove"/>
+   </StackPanel>
+  </StackPanel>
+</Border>
+<Border Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
+<TextBlock Style="{StaticResource h}" Text="Google Cloud Translation key"/>
+<TextBlock Name="KeyStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+<TextBlock Style="{StaticResource muted}" Text="Translate titles and descriptions when translation languages are selected. Charges may apply. Stored encrypted for your Windows user."/>
+<WrapPanel Margin="0,12,0,0"><PasswordBox Name="TranslationKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveKey" Content="Save key" Margin="10,0"/><Button Name="ClearKey" Content="Remove key"/><Button Name="TranslateConsole" Margin="10,0" Content="API  ↗"/></WrapPanel>
 </StackPanel></Border>
 </StackPanel>
 <StackPanel Name="AccountsPage">
@@ -212,48 +267,8 @@
    <TextBlock Name="BrandStatus" Style="{StaticResource muted}" Margin="0,7,0,0" Visibility="Collapsed"/>
   </StackPanel>
  </Border>
- <Border Style="{StaticResource card}" Margin="0,0,0,13">
-  <StackPanel Name="YouTubeKeyPanel">
-   <DockPanel>
-    <Button Name="GetYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get a key  ↗"/>
-    <TextBlock Text="YouTube Data API v3" Style="{StaticResource h}"/>
-   </DockPanel>
-   <TextBlock Style="{StaticResource muted}" Text="Optional for public data. To edit a channel or upload videos, sign in below."/>
-   <DockPanel Margin="0,14,0,10">
-    <Button Name="SaveYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource primary}" Margin="10,0,0,0" MinWidth="118" IsEnabled="False" Content="Save key"/>
-    <Grid>
-     <PasswordBox Name="YouTubeKey" AutomationProperties.Name="YouTube API key" Background="#181818" Foreground="White" BorderBrush="#36373F" Padding="10,6" VerticalContentAlignment="Center"/>
-     <TextBlock Name="YouTubeKeyHint" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource muted}" Text="Paste your YouTube API key"/>
-    </Grid>
-   </DockPanel>
-   <DockPanel MinHeight="26">
-    <StackPanel Orientation="Horizontal" DockPanel.Dock="Right" Name="YouTubeKeyActions" Visibility="Collapsed">
-     <Button Name="CheckYouTubeKey" Style="{StaticResource link}" Content="Check key" Margin="0,0,8,0"/>
-     <Button Name="RemoveYouTubeKey" Style="{StaticResource link}" Content="Remove"/>
-    </StackPanel>
-    <TextBlock Name="YouTubeKeyStatus" Style="{StaticResource muted}" VerticalAlignment="Center"/>
-   </DockPanel>
-  </StackPanel>
- </Border>
  <StackPanel Name="Channels"/>
- <Border Style="{StaticResource card}">
- <Expander Name="ChannelLogin" Header="Connect a channel for editing and uploads" Foreground="#ECECF0">
- <StackPanel Margin="0,12,0,0">
- <TextBlock Style="{StaticResource muted}" Text="Enable YouTube Data API v3 and download a desktop OAuth client JSON. Verify the channel ID after signing in."/>
- <TextBlock Text="Channel name" Style="{StaticResource label}"/>
- <TextBox Name="Alias" MaxLength="60"/>
- <Border Name="JsonDrop" AllowDrop="True" Margin="0,14,0,0" CornerRadius="7" Background="#26272E" Padding="10">
- <DockPanel><Button Name="PickJson" Content="Select JSON" DockPanel.Dock="Right"/>
- <TextBlock Name="JsonName" Text="Drop JSON here" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/></DockPanel></Border>
- <TextBlock Text="Browser profile (optional)" Style="{StaticResource label}"/>
- <TextBox Name="Profile" MaxLength="80"/>
- <CheckBox Name="Manual" Content="Open sign-in link in another browser" Margin="0,12,0,0"/>
- <CheckBox Name="AnalyticsConsent" Content="Request read-only YouTube Analytics access" Margin="0,12,0,0"/>
- <Button Name="CopyAuth" Visibility="Collapsed" Content="Copy sign-in link" Margin="0,10,0,0"/>
- <Button Name="Connect" Margin="0,16,0,0" HorizontalAlignment="Left" Style="{StaticResource primary}" Content="Sign in with Google"/>
- <WrapPanel Margin="0,12,0,0"><Button Name="Cloud" Style="{StaticResource link}" Content="Google Cloud  ↗"/><Button Name="Help" Style="{StaticResource link}" Content="OAuth clients  ↗"/><Button Name="GoogleAccess" Style="{StaticResource link}" Content="Permissions  ↗"/></WrapPanel>
- </StackPanel></Expander></Border>
- <Button Name="CancelLogin" Content="Cancel sign-in" Margin="0,10,0,0" HorizontalAlignment="Left" Visibility="Collapsed"/>
+ <Button Name="AddChannel" Content="Add a channel or manage keys in Settings  ›" HorizontalAlignment="Left"/>
 </StackPanel>
 <StackPanel Name="QueuePage" Visibility="Collapsed">
  <StackPanel Name="GeneratedQueue"/>
@@ -395,11 +410,15 @@
      </DockPanel>
      <WrapPanel>
       <Button Name="MakerStart" Content="Generate" Style="{StaticResource primary}"/>
+      <Button Name="MakerAll" Content="Generate for all channels" Margin="8,0,0,0" Visibility="Collapsed" ToolTip="Make videos for every channel that has a theme"/>
       <Button Name="ImportReady" Content="Review local MP4" Margin="8,0,0,0" ToolTip="Open a finished Short without contacting an AI service"/>
       <Button Name="MakerStop" Content="Stop" Margin="8,0,0,0" Visibility="Collapsed"/>
      </WrapPanel>
      <Expander Name="MakerLogPanel" Header="Generation log" Visibility="Collapsed" Margin="0,12,0,14">
-      <TextBox Name="MakerLog" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="140" Margin="0,6,0,0" VerticalContentAlignment="Top"/>
+      <StackPanel>
+       <CheckBox Name="DetailedLog" Style="{StaticResource switch}" Content="Detailed log" ToolTip="Show debugging details. You can switch at any time." HorizontalAlignment="Left" Margin="0,8,0,0"/>
+       <TextBox Name="MakerLog" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="140" Margin="0,6,0,0" VerticalContentAlignment="Top"/>
+      </StackPanel>
      </Expander>
      <Expander Name="ManualEditor" Header="Manual editor" Foreground="#D0D0D0" Visibility="Collapsed">
      <StackPanel>

@@ -26,9 +26,9 @@ def history(output, *, include_plans=False):
 
 
 def generate(niche, count, previous, config):
-    key = video_finder.MAKER_KEY or video_finder.get_api_key("GEMINI_API_KEY")
+    key = video_finder.MAKER_KEY or video_finder.get_api_key()
     if not key:
-        raise video_finder.FinderError("Set GEMINI_API_KEY in get_data/.env.")
+        raise video_finder.FinderError(video_finder.MISSING_KEY)
     seen = {identity(topic) for topic in previous}
     topics = []
     schema = {
@@ -52,11 +52,8 @@ def generate(niche, count, previous, config):
                 f"Niche: {json.dumps(niche)}. Avoid these and close variants: "
                 f"{json.dumps(topics[-30:] + previous[:60])}. Creative seed: {secrets.token_hex(4)}."
             )
-            result = video_finder.ai_request({
-                "model": config["gemini_model"], "input": [{"type": "text", "text": prompt}],
-                "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
-                "store": False,
-            }, key)
+            result = video_finder.ai_request(
+                {"input": [{"type": "text", "text": prompt}], "schema": schema}, key)
             values = result.get("topics")
             if not isinstance(values, list):
                 continue

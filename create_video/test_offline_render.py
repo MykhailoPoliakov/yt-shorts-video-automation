@@ -53,7 +53,7 @@ class OfflineRender(unittest.TestCase):
                                 estimated_usd_per_call=0.01, daily_budget_usd=1)
             (target / "config.json").write_text(json.dumps(settings), encoding="utf-8")
         self.env = {key: value for key, value in os.environ.items()
-                    if key.upper() not in ("GEMINI_API_KEY", "YOUTUBE_API_KEY", "GOOGLE_API_KEY")}
+                    if key.upper() not in ("OPENAI_API_KEY", "MAKER_OPENAI_KEY")}
 
     def _invoke(self, *args, expected=0):
         result = subprocess.run([sys.executable, "-I", "-X", "utf8", "create_video/maker.py", *args],
@@ -81,7 +81,7 @@ class OfflineRender(unittest.TestCase):
         for number, (mode, style) in enumerate([("ranked", "classic"), ("quick", "rush"), ("story", "podium")], 1):
             with self.subTest(mode=mode):
                 folder = self.root / f"{mode} recordings"
-                count, seconds = (5, 12) if mode == "ranked" else (3, 9)
+                count, seconds = {"ranked": (5, 12), "quick": (3, 12), "story": (3, 9)}[mode]
                 originals = self._recordings(folder, count, seconds)
                 channel, plan = "UC" + str(number) * 22, str(number) * 32
                 args = ["--offline", "--from-folder", str(folder), "--channel-id", channel, "--plan-id", plan,

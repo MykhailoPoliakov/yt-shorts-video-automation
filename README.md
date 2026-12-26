@@ -5,7 +5,7 @@ Windows Maker application or the command line.
 
 | Folder | Purpose |
 | --- | --- |
-| [get_data](get_data/README.md) | Search TikTok, review clips with Gemini, and download them |
+| [get_data](get_data/README.md) | Search TikTok, review clips with GPT, and download them |
 | [create_video](create_video/README.md) | Run the combined maker or render local clips |
 | [maker_app](maker_app/README.md) | Generate, review and upload videos with Maker |
 
@@ -24,9 +24,10 @@ py .\create_video\maker.py "Scary Roblox Clips"
 py .\create_video\maker.py --auto -c 8 -q
 ```
 
-For the standalone CLI above, add `GEMINI_API_KEY=your-key` to `get_data\.env`
-before running. The desktop Maker instead uses GPT-6.3 Astra: save your OpenAI
-API key in **Settings** and try **Channels → Generate kit** for channel branding.
+All AI features use GPT-6.3 Astra and need an OpenAI API key. Save it in Maker's
+**Settings**, or add `OPENAI_API_KEY=your-key` to `maker_app\.env`; the command
+line and Maker share that file. An `OPENAI_API_KEY` environment variable takes
+precedence on the command line.
 The finder
 starts a dedicated TikTok browser in the background. Use `-b` for a visible
 window and `-v` for detailed logs. See [batch options](create_video/README.md#find-clips-and-render).
@@ -49,7 +50,7 @@ Maker never uploads without your confirmation.
 
 The command-line maker does **not** upload automatically. The
 finder selects 8–20-second videos until five clips reach at least 60 seconds;
-Gemini checks English speech and screen text, screens for child suitability,
+GPT checks English speech and screen text, screens for child suitability,
 and generates short labels, an on-screen heading and a distinct YouTube title.
 The renderer uses each complete video and
 keeps the entire picture visible. Review the result and obtain permission

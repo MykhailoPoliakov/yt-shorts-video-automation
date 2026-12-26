@@ -93,7 +93,7 @@ public partial class MainUI {
  void SaveAstraKey(string key){
   ApiKeyFile.OpenAI.Write(makerEnv,key);
   if(data.StudioKey!=null){data.StudioKey=null;Save();}
-  E<PasswordBox>("AIKey").Clear();Show("Notice",false);UpdateKey();
+  E<PasswordBox>("AIKey").Clear();Show("Notice",false);UpdateKey();CheckOpenAI(true);
  }
  void UpdateKey(){
   string error=null;
@@ -104,8 +104,9 @@ public partial class MainUI {
   bool has=!String.IsNullOrEmpty(astraKey);
   if(!has)E<CheckBox>("UseAI").IsChecked=false;
   E<CheckBox>("UseAI").IsEnabled=has&&media==null;
-  L("AIStatus").Text=error??(legacy?"Using your previous Windows key. Paste it again to save it to .env.":
-    has?"OpenAI key loaded from .env.":"Add an OpenAI API key to use Astra.");
+  ShowAIStatus();
+  if(error!=null){L("AIStatus").Text="●  "+error;L("AIStatus").Foreground=Ink("#FFB6BE");}
+  else if(legacy)L("AIStatus").Text+="  ·  previous Windows key; paste it again to save it to .env";
   B("BrandSettings").Content=has?"OpenAI key  ›":"Add OpenAI key  ›";
   if(inputFolder==null)L("InputBundle").Text=has?"Source: TikTok + Astra 6.3":"Source: TikTok · Add OpenAI key in Settings";
   B("RefreshDesc").Content=has?"AI description":"From transcript";

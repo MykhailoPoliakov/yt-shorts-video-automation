@@ -16,19 +16,20 @@ From the repository root, use the project's Python:
 .\create_video\.venv\Scripts\python.exe .\create_video\maker.py "Roblox obby saves" -c 2 -b
 ```
 
-- `--auto` asks Gemini for distinct topics (Roblox gameplay by default; supply a niche to change it).
+- `--auto` asks GPT for distinct topics (Roblox gameplay by default; supply a niche to change it).
 - `-c N` requests N finished videos, one by default. Without `--auto`, repeat the same
   topic with different footage. The number of clips *per video* is still `clip_count`.
 - `-q` shows the plan before opening TikTok. Type `y` to start, `n` to cancel,
   or `2 New topic` to edit line 2. In auto mode use `r` for a new list or `r 2` to replace line 2.
 - `-b` opens a visible browser. Otherwise search starts in the background and
   opens a window when a login or verification challenge is detected.
-- `-v` shows detailed search, download and rendering logs.
+- `-v` shows detailed search, AI, download and rendering logs, each line marked
+  `[debug]`. Maker always collects these and shows them with its **Detailed log** switch.
 - `--text-style classic|podium|rush` overrides the on-screen text style for the
   whole batch. The same option works with `yt-maker` for local clips.
 
 Each video uses its own search and review limit, plus a shared
-[daily Gemini budget](../get_data/README.md#local-history-and-daily-budget). If a topic runs out of
+[daily AI budget](../get_data/README.md#local-history-and-daily-budget). If a topic runs out of
 eligible clips, the batch continues. Auto mode tries one round of replacement
 topics for shortfalls (also subject to `-q`). API calls may incur charges.
 Completed videos remain on disk if a later job fails. Check the final count;
@@ -49,9 +50,10 @@ encoder, original audio and no commentary. Its per-run options are:
   `--plan-id ID` links one video to a planner slot (32 letters or digits);
   an existing finished bundle for that slot prevents a second generation.
 - `--format ranked` uses the configured count and duration (default five full
-  8–20 s clips, at least 60 s). `--format quick` uses three full 8–18 s clips
-  for a 25–55 s output. `--format story` uses three 8–20 s scenes in order
-  with no ranking. Choose footage that actually forms a coherent story.
+  8–20 s clips, at least 60 s). `--format quick` is the same with three clips,
+  so the minimum length scales to 36 s. `--format story` uses three 8–20 s
+  scenes in order with no ranking. Choose footage that actually forms a
+  coherent story.
 - `--smart-order` sorts ranked/quick clips by estimated action and selects an
   active thumbnail frame. This heuristic does not remove any footage.
 - `--dynamic` animates graphics. `--workers 1` through `--workers 4` change
@@ -71,7 +73,7 @@ Example from the repository root (replace the destination with your actual chann
 
 To reuse downloaded clips, run this from the repository root with the original
 theme and the folder containing info.json (replace the example ID). This skips
-TikTok search and AI clip review, but still generates fresh metadata with Gemini.
+TikTok search and AI clip review, but still generates fresh metadata with GPT.
 An explicit import permits reuse for editing and recovery. Recorded SHA-256 values
 must still match the files. Check language, source overlap and rights manually.
 
@@ -79,7 +81,7 @@ must still match the files. Check language, source overlap and rights manually.
 py .\create_video\maker.py "Scary Roblox Clips" --from-folder .\get_data\output\tiktok-EXAMPLE
 ```
 
-For a completely local draft with no Gemini or TikTok calls:
+For a completely local draft with no OpenAI or TikTok calls:
 
 ```powershell
 .\create_video\.venv\Scripts\python.exe .\create_video\maker.py --offline --from-folder .\recordings --format story --subtitles -- "Roblox last-second saves"
@@ -111,7 +113,7 @@ source directory and per-clip IDs/hashes/attribution, initial unverified rights,
 elapsed time and request usage. Keep this file local; it can contain absolute
 paths. Source IDs for unidentified local files are derived from SHA-256.
 The thumbnail is extracted locally from the rendered video.
-Except in offline mode, Gemini receives the theme, clip labels, short review context and recent titles, headings and themes
+Except in offline mode, OpenAI receives the theme, clip labels, short review context and recent titles, headings and themes
 to generate this metadata; it may incur an additional API
 charge. Review the metadata and video, obtain reuse permission, and select the
 audience and visibility yourself before publishing. Maker lists finished videos

@@ -98,6 +98,7 @@ def load_config(path, *, text_style=None):
 
 
 def run(command, *, cwd=None, capture=False, binary=False, timeout=None):
+    logging.getLogger(__name__).debug("Run: %s", subprocess.list2cmdline([str(part) for part in command]))
     try:
         return subprocess.run(
             command, cwd=cwd, check=True, text=not binary, errors=None if binary else "replace",
@@ -345,9 +346,6 @@ def make_video(config, *, clips=None, clip_names=None, output=None):
         raise MakerError(f"Output already exists: {output}")
     media = [media_info(config, clip) for clip in clips]
     durations = [item[0] for item in media]
-    quick = config.get("format") == "quick"
-    if quick and (len(clips) != 3 or not all(8 <= d <= 18 for d in durations) or sum(durations) < 25):
-        raise MakerError("Quick needs 3 complete 8-18 second clips totaling at least 25 seconds.")
     with tempfile.TemporaryDirectory(prefix="render-", dir=output_dir) as temporary:
         workdir = Path(temporary)
         tracks = [commentary.Track()] * len(clips)
@@ -382,8 +380,6 @@ def make_video(config, *, clips=None, clip_names=None, output=None):
             "-f", "concat", "-safe", "1", "-i", str(listing), "-c", "copy",
             "-movflags", "+faststart", str(rendered),
         ], cwd=workdir)
-        if quick and not 25 <= media_info(config, rendered)[0] <= 55:
-            raise MakerError("Rendered Quick video must be between 25 and 55 seconds.")
         created = False
         try:
             with rendered.open("rb") as source, output.open("xb") as destination:

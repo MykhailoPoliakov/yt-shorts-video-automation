@@ -11,7 +11,7 @@ public class Recipe {
  public string Topic="",Style="classic",Format="ranked";
  public int Workers=1;
  public bool Normalize,Dynamic,Narrate,Subtitles,Mute,Smart;
- public static readonly Choice[] Formats={new Choice("ranked","Ranked · full clips"),new Choice("quick","Quick · 25–55 s"),new Choice("story","Story · 3 scenes")};
+ public static readonly Choice[] Formats={new Choice("ranked","Ranked · 5 clips"),new Choice("quick","Quick · 3 clips"),new Choice("story","Story · 3 scenes")};
  public string Arguments(){
   if(!Formats.Any(x=>x.Id==Format)||Workers<1||Workers>4)throw new Exception("Choose a format and 1–4 workers.");
   return " --format "+Format+" --workers "+Workers+(Normalize?" --normalize":"")+(Dynamic?" --dynamic":"")+
@@ -67,6 +67,7 @@ public partial class MainUI {
    C("MakerChannel").ItemsSource=new[]{new Choice("","Unassigned draft")}.Concat(data.Channels.Select(c=>new Choice(c.Id,c.ToString()))).ToArray();
    C("MakerChannel").SelectedValue=data.Channels.Any(c=>c.Id==previous)?previous:"";
   }finally{fillingDestinations=false;}
+  Show("MakerAll",data.Channels.Count>0);
   if(previous!=Destination())LoadRecipe();
  }
  void SetSlot(PlanSlot slot){
@@ -95,6 +96,24 @@ public partial class MainUI {
   if(ch==null)throw new Exception("Select a connected channel to save its generation profile.");
   var recipe=ReadRecipe();recipe.Arguments();
   ch.Recipe=recipe;Save();Notice("Saved the generation profile for "+ch.Alias+".");
+ }
+ void ThemeEditor(StackPanel box,Channel ch){
+  var recipe=ch.Recipe??new Recipe();
+  Text(box,"Theme and format of this channel's videos",12,"#8C8D98").Margin=new Thickness(0,8,0,4);
+  var row=new DockPanel();box.Children.Add(row);
+  var save=new Button{Content="Save theme",Margin=new Thickness(8,0,0,0)};DockPanel.SetDock(save,Dock.Right);row.Children.Add(save);
+  var format=new ComboBox{ItemsSource=Recipe.Formats,SelectedValuePath="Id",SelectedValue=recipe.Format,Width=170,Margin=new Thickness(8,0,0,0)};
+  DockPanel.SetDock(format,Dock.Right);row.Children.Add(format);
+  var theme=new TextBox{Text=recipe.Topic,MaxLength=150,ToolTip="What this channel is about, e.g. Roblox obby"};
+  row.Children.Add(theme);
+  Action keep=()=>{
+   if(ch.Recipe==null)ch.Recipe=new Recipe();
+   ch.Recipe.Topic=theme.Text.Trim();ch.Recipe.Format=(string)format.SelectedValue;Save();
+   if(Destination()==ch.Id&&activeSlot==null){T("MakerTopic").Text=ch.Recipe.Topic;C("MakerFormat").SelectedValue=ch.Recipe.Format;}
+   Notice("Saved the theme for "+ch.Name+".");
+  };
+  save.Click+=(s,e)=>Try(keep);
+  theme.KeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;Try(keep);}};
  }
  void CreateFor(Channel c,PlanSlot slot=null){
   if(revise!=null||media!=null)throw new Exception("Finish rescheduling or processing first.");

@@ -15,11 +15,10 @@ namespace Kadr {
 public static class Auth {
  public const string TokenUrl="https://oauth2.googleapis.com/token",Scope="https://www.googleapis.com/auth/youtube.force-ssl";
  public const string AnalyticsScope="https://www.googleapis.com/auth/yt-analytics.readonly";
- public static Channel Read(string alias,string path){
-  if(String.IsNullOrWhiteSpace(alias)||alias.Trim().Length>60)throw new Exception("Enter a short channel name.");
+ public static Channel Read(string path){
   if(!File.Exists(path)||new FileInfo(path).Length>262144)throw new Exception("Select the downloaded Google OAuth client JSON.");
   J j;try{j=Util.Obj(Util.Parse(File.ReadAllText(path)),"installed");}catch{j=null;}
-  var c=new Channel{Alias=alias.Trim(),Client=Util.Str(j,"client_id"),Secret=Util.Str(j,"client_secret")};
+  var c=new Channel{Alias="",Client=Util.Str(j,"client_id"),Secret=Util.Str(j,"client_secret")};
   if(!Regex.IsMatch(c.Client,@"^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$")||String.IsNullOrWhiteSpace(c.Secret))
    throw new Exception("Uploads require a desktop OAuth client JSON. A YouTube API key only reads public data.");
   return c;
@@ -109,7 +108,9 @@ public partial class Api {
   if(list.Count!=1)throw new Exception("Select one channel in the Google sign-in window.");
   J ch=list[0],sn=Util.Obj(ch,"snippet");string id=Util.Str(ch,"id");
   if(id==""||(!String.IsNullOrEmpty(c.Id)&&id!=c.Id))throw new Exception("Google returned a different channel. Upload stopped.");
-  c.Id=id;c.Name=Util.Str(sn,"title");c.Region=Util.Str(sn,"country");
+  string title=Util.Str(sn,"title");
+  if(String.IsNullOrEmpty(c.Alias)||c.Alias==c.Name)c.Alias=title;
+  c.Id=id;c.Name=title;c.Region=Util.Str(sn,"country");
   if(!Regex.IsMatch(c.Region,"^[A-Z]{2}$"))c.Region="US";
  }
  const string CategoriesPath="videoCategories?part=snippet&hl=en&regionCode=";

@@ -61,15 +61,14 @@ public partial class MainUI{
   return String.Join(",",list);
  }
  int Lead(){return (int)E<Slider>("Lead").Value;}
- void KeyStatus(){L("KeyStatus").Text=String.IsNullOrEmpty(data.TranslationKey)?"Translation not configured":"Key saved for this Windows user";}
  void InitExtra(){
-  On("CalendarNav",()=>Page("Calendar"));On("HistoryNav",()=>Page("History"));On("SetupNav",()=>Page("Setup"));
+  On("CalendarNav",()=>Page("Calendar"));On("HistoryNav",()=>Page("History"));On("SetupNav",OpenSettings);
   On("Prev",()=>{month=month.AddMonths(-1);picked=month;CalendarView();});
   On("Next",()=>{month=month.AddMonths(1);picked=month;CalendarView();});
   On("Today",()=>{picked=DateTime.Today;month=picked.AddDays(1-picked.Day);CalendarView();});
   On("TranslateConsole",()=>Open("https://console.cloud.google.com/apis/library/translate.googleapis.com"));
-  On("SaveKey",()=>{var b=E<PasswordBox>("TranslationKey");if(!Regex.IsMatch(b.Password.Trim(),"^[a-zA-Z0-9_-]{20,200}$"))throw new Exception("Check the Translation API key.");data.TranslationKey=b.Password.Trim();Save();b.Clear();KeyStatus();});
-  On("ClearKey",()=>{data.TranslationKey=null;Save();KeyStatus();});KeyStatus();
+  On("SaveKey",()=>{var b=E<PasswordBox>("TranslationKey");if(!Regex.IsMatch(b.Password.Trim(),"^[a-zA-Z0-9_-]{20,200}$"))throw new Exception("Check the Translation API key.");data.TranslationKey=b.Password.Trim();Save();b.Clear();CheckTranslationKey(true);});
+  On("ClearKey",()=>{data.TranslationKey=null;Save();RenderConnections();});
   On("CopyAuth",()=>{if(connecting&&authLink!=null){Clipboard.SetText(authLink);Notice("Paste the link into the browser profile on this PC.");}});
   On("Defaults",()=>{
    var c=C("ChannelPick").SelectedItem as Channel;if(c==null)return;

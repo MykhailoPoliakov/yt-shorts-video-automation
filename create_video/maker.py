@@ -22,6 +22,10 @@ except ModuleNotFoundError as error:
     sys.exit(1)
 
 
+log = logging.getLogger("create_video.maker")
+log.addHandler(logging.NullHandler())
+
+
 def source_records(folder, theme, count, *, raw=False, story=False):
     """Validate a saved source bundle or infer labels for local MP4 recordings."""
     manifest = folder / "info.json"
@@ -109,9 +113,9 @@ def clean_tags(values, *, hashtags=False):
 
 
 def generate_metadata(theme, clip_titles, config, clip_contexts=()):
-    api_key = video_finder.MAKER_KEY or video_finder.get_api_key("GEMINI_API_KEY")
+    api_key = video_finder.MAKER_KEY or video_finder.get_api_key()
     if not api_key:
-        raise video_finder.FinderError("Set GEMINI_API_KEY in get_data\\.env or the environment.")
+        raise video_finder.FinderError(video_finder.MISSING_KEY)
     recent = ideas.history(ROOT / "create_video" / "output")
     used = {ideas.identity(item[k]) for item in recent for k in ("title", "caption") if k in item}
     used.add(ideas.identity(theme))
@@ -161,12 +165,8 @@ def generate_metadata(theme, clip_titles, config, clip_contexts=()):
         f"Creative seed (do not print): {secrets.token_hex(4)}."
     )
     for _ in range(3):
-        result = video_finder.ai_request({
-            "model": config["gemini_model"],
-            "input": [{"type": "text", "text": prompt}],
-            "response_format": {"type": "text", "mime_type": "application/json", "schema": schema},
-            "store": False,
-        }, api_key)
+        result = video_finder.ai_request({"input": [{"type": "text", "text": prompt}], "schema": schema},
+                                         api_key)
         title, caption, description = (result.get(k) for k in ("title", "caption", "description"))
         lines = result.get("narration")
         if script and (not isinstance(lines, list) or len(lines) != len(clip_titles)
@@ -229,10 +229,12 @@ def _make_short(theme, job, finder_config, channel_id, plan_id, *, from_folder=N
         raise yt_maker.MakerError("Offline mode requires a local source folder.")
     if video_format == "story" and smart_order:
         raise yt_maker.MakerError("Smart ordering is not available for a chronological story.")
-    if video_format in ("quick", "story"):
-        quick = video_format == "quick"
-        finder_config.update(clip_count=3, min_clip_seconds=8, tiktok_max_clip_seconds=18 if quick else 20,
-                             min_video_seconds=25 if quick else 24)
+    if video_format == "story":
+        finder_config.update(clip_count=3, min_clip_seconds=8, tiktok_max_clip_seconds=20, min_video_seconds=24)
+    elif video_format == "quick":
+        # Ranked with three clips; the length target shrinks with the clip count.
+        target = finder_config.get("min_video_seconds", 1) * 3 // finder_config["clip_count"]
+        finder_config.update(clip_count=3, min_video_seconds=max(1, target))
     finder_config.update(format=video_format, narrate=narrate, subtitles=subtitles)
     render_config = yt_maker.load_config(ROOT / "create_video" / "config.json", text_style=text_style)
     count = finder_config["clip_count"]
@@ -286,6 +288,7 @@ def _make_short(theme, job, finder_config, channel_id, plan_id, *, from_folder=N
             metadata["narration"] = [
                 " ".join((r["context"] or r["title"]).split()[:12])[:100] for r in records]
     else:
+        print("  Writing title and description...", flush=True)
         metadata = generate_metadata(theme, titles, finder_config, contexts)
     if "narration" in metadata:
         render_config["narration"] = metadata["narration"]
@@ -306,7 +309,7 @@ def _make_short(theme, job, finder_config, channel_id, plan_id, *, from_folder=N
                 f"Rendered video is {duration:.2f}s; need at least "
                 f"{minimum_duration}s. No output folder was created."
             )
-        maximum_duration = 55 if video_format == "quick" else 180
+        maximum_duration = 180
         if duration > maximum_duration:
             raise yt_maker.MakerError(f"Rendered video is longer than {maximum_duration}s. No output saved.")
         if any(tiktok_finder.fingerprint(path) != r["sha256"] for path, r in zip(clips, records)):
@@ -382,11 +385,13 @@ def main(argv=None):
     if args.result_file and (args.result_file.exists() or not args.result_file.parent.is_dir()):
         parser.error("--result-file requires a new file in an existing folder.")
     if args.verbose:
-        logging.basicConfig(level=logging.INFO, format="%(message)s")
+        video_finder.enable_debug_log()
+    log.debug("Python %s, options: %s", sys.version.split()[0], vars(args))
     completed = 0
     try:
         theme = (args.theme or "").strip()
         config = video_finder.load_config(ROOT / "get_data" / "config.json")
+        log.debug("Finder settings: %s", json.dumps(config))
         previous = [item["theme"] for item in ideas.history(ROOT / "create_video" / "output")
                     if "theme" in item]
         if args.auto:
@@ -415,6 +420,7 @@ def main(argv=None):
                                         workers=args.workers, narrate=args.narrate, subtitles=args.subtitles,
                                         mute_source=args.mute_source, smart_order=args.smart_order, offline=args.offline)
                 except tiktok_finder.NotEnoughClips as error:
+                    log.debug("Error details", exc_info=True)
                     print(video_finder.console_text(f"  Skipped: {error}"), file=sys.stderr)
                     continue
                 completed += 1
@@ -426,6 +432,7 @@ def main(argv=None):
         print(f"\nStopped. Completed: {completed}/{args.count}")
         return 130
     except (video_finder.FinderError, yt_maker.MakerError, OSError, json.JSONDecodeError, UnicodeError) as error:
+        log.debug("Error details", exc_info=True)
         print(video_finder.console_text(f"Error: {error}"), file=sys.stderr)
         print(f"Completed: {completed}/{args.count}")
         return 1

@@ -3,7 +3,7 @@
 The default is unchanged: a countdown using full clips in filename order, the
 original soundtrack (or silence if missing), no speech synthesis, no subtitles
 and one encoder. The first clip is the lowest rank; the last is number one.
-The `yt-maker` entry point does not search online, contact Gemini or upload.
+The `yt-maker` entry point does not search online, contact OpenAI or upload.
 
 After upgrading an existing editable install, refresh it once from the repository
 root so the new local commentary module is included:
@@ -23,7 +23,7 @@ Put your own or licensed files into [content](./content/). Use names like
 | Option | Effect |
 | --- | --- |
 | `--format ranked` | Default countdown. The standalone command takes `clip_count` from the configuration. |
-| `--format quick` | Three whole clips of 8–18 seconds each, at least 25 seconds in total. The output must be 25–55 seconds; files are never cut to fit. |
+| `--format quick` | The ranked format with three whole clips instead of five. Files are never cut. |
 | `--format story` | A chronological chapter header, current scene title and progress instead of a leaderboard. Standalone: set `clip_count` to the number of scenes. Combined Maker: three scenes. |
 | `--smart-order` | Estimate motion and contrast over a rolling one-second window, sampling 4 fps for up to 180 seconds per clip; place the strongest action last. Ties keep their input order. This heuristic does not judge the story, quality or rights. Incompatible with Story. |
 | `--dynamic` | Slide the graphics into place at each cut and animate a time strip. Gameplay itself is neither zoomed nor sped up. |

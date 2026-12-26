@@ -20,6 +20,10 @@ class BrandWire:IWire {
  public bool RejectImage;
  public J Current=new J{{"country","FR"},{"defaultLanguage","fr"},{"keywords","old"},{"title","immutable"},{"unsubscribedTrailer","abcdefghijk"}};
  public Resp Send(string method,string url,string token,string type,byte[] bytes,int count,J headers,CancellationToken cancel){
+  if(url.StartsWith("https://api.openai.com/")&&method=="GET"){
+   Tests.Must(url.EndsWith("/v1/models/gpt-6.3-astra")&&token==Key,"free OpenAI key check");
+   return new Resp(200,"{}");
+  }
   if(url.StartsWith("https://api.openai.com/")){
    Tests.Must(method=="POST"&&token==Key&&headers==null,"OpenAI credentials isolated");
    var request=Util.Parse(Encoding.UTF8.GetString(bytes));
@@ -68,6 +72,9 @@ public partial class MainUI {
    B("SaveAI").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
    Tests.Must(ApiKeyFile.OpenAI.Read(makerEnv)==BrandWire.Key&&ApiKeyFile.YouTube.Read(makerEnv)==Mock.PublicKey&&
     !Util.Json(data).Contains(BrandWire.Key)&&E<PasswordBox>("AIKey").Password=="","independent .env keys");
+   Drain();
+   Tests.Must(L("AIStatus").Text.Contains("Connected"),"saved OpenAI key is verified");
+   Capture("setup-connected",940,1400);
    Page("Accounts");
    GenerateBrand(null);
    Tests.Must(brand==null&&brandWork==null,"topic required");
@@ -106,9 +113,9 @@ public partial class MainUI {
   makerEnv=Path.Combine("testing",".env."+Guid.NewGuid().ToString("N"));
   var mock=new Mock();wire=mock;
   try{
-   Page("Accounts");
+   Page("Setup");
    var box=E<PasswordBox>("YouTubeKey");
-   Tests.Must(!E<Expander>("ChannelLogin").IsExpanded&&!B("SaveYouTubeKey").IsEnabled&&
+   Tests.Must(!B("SaveYouTubeKey").IsEnabled&&
     ApiKeyFile.YouTube.Read(makerEnv)=="","key setup needs neither a channel nor OAuth");
    box.Password=Mock.PublicKey;
    B("SaveYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -116,7 +123,7 @@ public partial class MainUI {
     !Util.Json(data).Contains(Mock.PublicKey)&&!L("YouTubeKeyStatus").Text.Contains(Mock.PublicKey),"save without exposing or connecting a channel");
    string original="# YOUTUBE_API_V3=ignored\r\nOTHER='привет # 1'\r\nexport YOUTUBE_API_V3 = \"old_public_key_for_testing\"  # keep\r\nLAST=untouched";
    File.WriteAllText(makerEnv,original,Encoding.UTF8);
-   Page("Accounts");
+   Page("Setup");
    Tests.Must(ApiKeyFile.YouTube.Read(makerEnv)=="old_public_key_for_testing"&&box.Password=="","read quoted key without displaying it");
    box.Password="not a key";
    B("SaveYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
@@ -126,12 +133,13 @@ public partial class MainUI {
    var expected=original.Replace("\"old_public_key_for_testing\"",Mock.PublicKey);
    Tests.Must(File.ReadAllBytes(makerEnv).SequenceEqual(Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(expected))),
     "replace only the key, preserving unrelated values, UTF-8 BOM, comments and line endings");
+   Drain();mock.PublicReads=0;
    B("CheckYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Drain();
-   Tests.Must(L("YouTubeKeyStatus").Text.StartsWith("Key verified")&&mock.PublicReads==1&&mock.Refresh==0,"public API key check without OAuth");
+   Tests.Must(L("YouTubeKeyStatus").Text.Contains("Key verified")&&mock.PublicReads==1&&mock.Refresh==0,"public API key check without OAuth");
    Capture("youtube-key",830,560);
    mock.DenyKey=true;
    B("CheckYouTubeKey").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));Drain();
-   Tests.Must(L("YouTubeKeyStatus").Text.StartsWith("Access denied")&&!L("YouTubeKeyStatus").Text.Contains(Mock.PublicKey),"safe key error");
+   Tests.Must(L("YouTubeKeyStatus").Text.Contains("Access denied")&&!L("YouTubeKeyStatus").Text.Contains(Mock.PublicKey),"safe key error");
    var channel=new Channel{Region="FR",Access="TEST_ACCESS",Until=DateTime.UtcNow.AddMinutes(10)};
    var api=new Api(channel,mock,CancellationToken.None,()=>{});
    api.Options(Mock.PublicKey);
@@ -146,9 +154,9 @@ public partial class MainUI {
    ApiKeyFile.YouTube.Write(makerEnv,Mock.PublicKey);
    Tests.Must(File.ReadAllText(makerEnv)=="FIRST=a\nLAST=b\nYOUTUBE_API_V3="+Mock.PublicKey+"\n","append a missing key on a new line");
    Submit();
-   Tests.Must(E<Expander>("ChannelLogin").IsExpanded,"upload shortcut opens sign-in");
+   Tests.Must(page=="Setup","upload shortcut opens sign-in");
    Capture("channel-login",1000,750);
-   E<Expander>("ChannelLogin").IsExpanded=false;
+   Drain();
    Console.WriteLine("PASS Channels key storage, public API checks, OAuth isolation and fallback");
   }finally{File.Delete(makerEnv);makerEnv=previous;wire=originalWire;}
  }
@@ -170,8 +178,17 @@ public partial class MainUI {
    Tests.Must(bundles.Count==2&&bundles.Any(x=>x.Video==path&&x.Error==null)&&
     bundles.Any(x=>x.Folder==broken&&x.Error!=null),"persistent queue ignores partial and reports invalid bundles");
    string args=MakerArguments(root,"",3);
-   Tests.Must(args.Contains("--auto -b -c 3")&&MakerArguments(root,"Scary Roblox",2).Contains("\"Scary Roblox\" -b -c 2"),
+   Tests.Must(args.Contains("-v --auto -b -c 3")&&MakerArguments(root,"Scary Roblox",2).Contains("\"Scary Roblox\" -b -c 2"),
     "sequential batch arguments");
+   var detailed=E<CheckBox>("DetailedLog");
+   AddLog("  Searching TikTok...");AddLog("[debug] tiktok_finder: Candidate: url");
+   Tests.Must(detailed.IsChecked==false&&T("MakerLog").Text.Contains("Searching")&&!T("MakerLog").Text.Contains("Candidate"),
+    "short log hides details");
+   detailed.IsChecked=true;
+   Tests.Must(data.DetailedLog&&T("MakerLog").Text.Contains("Searching")&&T("MakerLog").Text.Contains("Candidate"),
+    "detailed switch shows earlier details");
+   detailed.IsChecked=false;
+   Tests.Must(!data.DetailedLog&&!T("MakerLog").Text.Contains("Candidate"),"switch back to short log");
    var styles=E<ListBox>("MakerTextStyle");
    Tests.Must((string)styles.SelectedValue=="classic"&&args.EndsWith("--text-style classic"),"classic is the default");
    foreach(string id in new[]{"podium","rush","classic"}){
@@ -220,12 +237,12 @@ public partial class MainUI {
  }
  void Drain(){
   var until=DateTime.UtcNow.AddSeconds(12);
-  while((busy||brandWork!=null||statusCheck!=null||!E<StackPanel>("YouTubeKeyPanel").IsEnabled)&&DateTime.UtcNow<until){
+  while((busy||brandWork!=null||statusCheck!=null||checks.Values.Any(c=>c.Ok==null))&&DateTime.UtcNow<until){
    var frame=new System.Windows.Threading.DispatcherFrame();
    Win.Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>frame.Continue=false));
    System.Windows.Threading.Dispatcher.PushFrame(frame);Thread.Sleep(10);
   }
-  Tests.Must(!busy&&brandWork==null&&statusCheck==null&&E<StackPanel>("YouTubeKeyPanel").IsEnabled,"operation timeout");
+  Tests.Must(!busy&&brandWork==null&&statusCheck==null&&checks.Values.All(c=>c.Ok!=null),"operation timeout");
  }
  public void ExtrasTest(Job sample){
   var late=Copy(sample);late.When=Util.Utc(DateTime.UtcNow.AddMinutes(-2));late.Video="ABCabc1234q";
@@ -329,6 +346,30 @@ public partial class MainUI {
   target.Render(Root);
   var encoder=new PngBitmapEncoder();encoder.Frames.Add(BitmapFrame.Create(target));
   using(var f=File.Create("testing/"+name+".png"))encoder.Save(f);
+ }
+}
+class ClientWire:IWire {
+ public string Error="invalid_grant";
+ public Resp Send(string method,string url,string token,string type,byte[] bytes,int count,J headers,CancellationToken cancel){
+  Tests.Must(method=="POST"&&url==Auth.TokenUrl&&token==null&&Encoding.UTF8.GetString(bytes).Contains("code=maker-check"),"harmless client check");
+  return new Resp(400,"{\"error\":\""+Error+"\"}");
+ }
+}
+public partial class MainUI {
+ public void ClientTest(){
+  var previous=wire;var mock=new ClientWire();wire=mock;
+  string path=Path.Combine("testing","client-"+Guid.NewGuid().ToString("N")+".json");
+  File.WriteAllText(path,"{\"installed\":{\"client_id\":\"mock.apps.googleusercontent.com\",\"client_secret\":\"TEST_SECRET\"}}");
+  try{
+   Page("Setup");
+   SelectJson(path);Drain();
+   Tests.Must(data.GoogleClient=="mock.apps.googleusercontent.com"&&L("GoogleStatus").Text.Contains("Ready")&&
+    vault.Load().GoogleSecret=="TEST_SECRET"&&!Encoding.UTF8.GetString(File.ReadAllBytes(vault.FileName)).Contains("TEST_SECRET"),
+    "client is added once, verified and stored encrypted");
+   mock.Error="invalid_client";CheckClient(true);Drain();
+   Tests.Must(L("GoogleStatus").Text.Contains("Not connected"),"rejected client is shown");
+   Console.WriteLine("PASS one-time Google client setup and connection status");
+  }finally{File.Delete(path);data.GoogleClient=data.GoogleSecret=null;Save();checks.Clear();RenderConnections();wire=previous;}
  }
 }
 class Mock:IWire {
@@ -486,13 +527,14 @@ class Tests {
   var empty=new Data();var vault=new Vault(Path.GetFullPath("testing"));
   var ui=new MainUI(vault,empty);ui.MakerImportTest();ui.Capture("start",980,710);ui.Capture("compact",830,560);
   SynchronizationContext.SetSynchronizationContext(new System.Windows.Threading.DispatcherSynchronizationContext(ui.Win.Dispatcher));
-  ui.BrandTest();ui.YouTubeKeyTest();ui.Page("Accounts");ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
+  ui.BrandTest();ui.YouTubeKeyTest();ui.ClientTest();ui.Page("Accounts");ui.Capture("accounts");ui.Page("Queue");ui.Capture("empty",1050,710);
   var path="testing/client.json";
-  File.WriteAllText(path,"{\"web\":{\"client_id\":\"bad\"}}");Reject(()=>Auth.Read("a",path),"web");
+  File.WriteAllText(path,"{\"web\":{\"client_id\":\"bad\"}}");Reject(()=>Auth.Read(path),"web");
   File.WriteAllText(path,"{\"installed\":{\"client_id\":\"mock.apps.googleusercontent.com\",\"client_secret\":\"TEST_SECRET\",\"token_uri\":\"http://example.invalid/\"}}");
-  var c=Auth.Read("Основной",path);c.Refresh="TEST_REFRESH";
+  var c=Auth.Read(path);c.Refresh="TEST_REFRESH";
   var mock=new Mock();var api=new Api(c,mock,CancellationToken.None,()=>{});
   api.Identity();api.Options();
+  Must(c.Alias=="Видеодневник"&&c.ToString()=="Видеодневник","channel name comes from YouTube");
   Must(c.Categories.Count==2&&c.Lists.Count==2&&mock.Lists==2&&mock.Refresh==1,"categories and pages");
   var url=Auth.AuthUrl(c,"http://127.0.0.1:61002/","state","verifier");
   Must(url.Contains("code_challenge_method=S256")&&!url.Contains("TEST_SECRET")&&!url.Contains("invalid")&&!Api.Trusted("https://www.googleapis.com.evil.example"),"PKCE");
