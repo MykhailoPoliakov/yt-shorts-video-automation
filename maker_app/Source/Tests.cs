@@ -368,6 +368,15 @@ public partial class MainUI {
     "client is added once, verified and stored encrypted");
    mock.Error="invalid_client";CheckClient(true);Drain();
    Tests.Must(L("GoogleStatus").Text.Contains("Not connected"),"rejected client is shown");
+   string previousEnv=makerEnv;makerEnv=path+".env";
+   try{
+    File.WriteAllText(makerEnv,"GOOGLE_OAUTH_CLIENT_JSON={\"installed\":{\"client_id\":\"env.apps.googleusercontent.com\",\"client_secret\":\"ENV_SECRET\"}}\n");
+    mock.Error="invalid_grant";CheckConnections(true);Drain();
+    Tests.Must(data.GoogleClient=="env.apps.googleusercontent.com"&&L("JsonName").Text.Contains(".env")&&
+     L("GoogleStatus").Text.Contains("Ready"),"client is read from .env");
+    File.WriteAllText(makerEnv,"CLIENT_JSON={\n");CheckConnections(true);Drain();
+    Tests.Must(L("GoogleStatus").Text.Contains("on one line"),"multi-line JSON in .env is explained");
+   }finally{File.Delete(makerEnv);makerEnv=previousEnv;LoadEnvClient();}
    Console.WriteLine("PASS one-time Google client setup and connection status");
   }finally{File.Delete(path);data.GoogleClient=data.GoogleSecret=null;Save();checks.Clear();RenderConnections();wire=previous;}
  }

@@ -203,6 +203,7 @@ public partial class MainUI {
   try{
    var ch=refresh;
    if(ch==null){
+    LoadEnvClient();
     if(String.IsNullOrEmpty(data.GoogleClient))throw new Exception("Add your Google OAuth client JSON in Settings first.");
     ch=new Channel{Alias="",Client=data.GoogleClient,Secret=data.GoogleSecret};
    }

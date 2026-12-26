@@ -17,7 +17,10 @@ public static class Auth {
  public const string AnalyticsScope="https://www.googleapis.com/auth/yt-analytics.readonly";
  public static Channel Read(string path){
   if(!File.Exists(path)||new FileInfo(path).Length>262144)throw new Exception("Select the downloaded Google OAuth client JSON.");
-  J j;try{j=Util.Obj(Util.Parse(File.ReadAllText(path)),"installed");}catch{j=null;}
+  return Client(File.ReadAllText(path));
+ }
+ public static Channel Client(string json){
+  J j;try{j=Util.Obj(Util.Parse(json),"installed");}catch{j=null;}
   var c=new Channel{Alias="",Client=Util.Str(j,"client_id"),Secret=Util.Str(j,"client_secret")};
   if(!Regex.IsMatch(c.Client,@"^[a-zA-Z0-9._-]+\.apps\.googleusercontent\.com$")||String.IsNullOrWhiteSpace(c.Secret))
    throw new Exception("Uploads require a desktop OAuth client JSON. A YouTube API key only reads public data.");

@@ -31,8 +31,10 @@ The OpenAI check confirms the key and model access, not your account balance.
 
 The OAuth client JSON identifies the app to Google; your sign-in identifies you.
 Add it once: enable YouTube Data API v3 in Google Cloud, create a **Desktop app**
-client, download its JSON and drop it on the card. Then **Sign in with Google**
-for each channel. Maker takes the channel name from YouTube.
+client, download its JSON and drop it on the card. Or paste the whole JSON on one
+line into `.env` as `GOOGLE_OAUTH_CLIENT_JSON={"installed":...}`; that line takes precedence.
+Then **Sign in with Google** for each channel. Maker takes the channel name from
+YouTube.
 
 Desktop online generation uses Astra for topics, search queries, clip reviews,
 metadata and scripts. Local offline rendering still works without an API key.

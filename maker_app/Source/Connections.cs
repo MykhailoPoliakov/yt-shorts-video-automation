@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -47,8 +49,25 @@ internal sealed class Check { public string Key,Detail; public bool? Ok; }
 
 public partial class MainUI {
  readonly Dictionary<string,Check> checks=new Dictionary<string,Check>();
+ bool clientFromEnv;string clientEnvError;
+
+ // A one-line GOOGLE_OAUTH_CLIENT_JSON in .env takes precedence over a JSON added in Settings.
+ void LoadEnvClient(){
+  clientFromEnv=false;clientEnvError=null;
+  try{
+   if(!File.Exists(makerEnv))return;
+   // The shorter CLIENT_JSON name is still read.
+   var entry=Regex.Match(File.ReadAllText(makerEnv,Encoding.UTF8),@"(?m)^\uFEFF?[ \t]*(?:export[ \t]+)?(?:GOOGLE_OAUTH_)?CLIENT_JSON[ \t]*=(?<value>[^\r\n]*)");
+   string value=entry.Groups["value"].Value.Trim().Trim('\'');
+   if(value=="")return;
+   var app=Auth.Client(value);
+   clientFromEnv=true;
+   if(app.Client!=data.GoogleClient||app.Secret!=data.GoogleSecret){data.GoogleClient=app.Client;data.GoogleSecret=app.Secret;Save();}
+  }catch(Exception){clientEnvError="GOOGLE_OAUTH_CLIENT_JSON in .env must be the whole Desktop client JSON on one line.";}
+ }
 
  void InitConnections(){
+  LoadEnvClient();
   // Earlier versions kept the client only on each connected channel.
   var used=data.Channels.FirstOrDefault(c=>!String.IsNullOrEmpty(c.Client)&&!String.IsNullOrEmpty(c.Secret));
   if(String.IsNullOrEmpty(data.GoogleClient)&&used!=null){data.GoogleClient=used.Client;data.GoogleSecret=used.Secret;}
@@ -62,6 +81,8 @@ public partial class MainUI {
  void OpenSettings(){Page("Setup");CheckConnections(false);}
  void SelectJson(string path){
   if(!path.EndsWith(".json",StringComparison.OrdinalIgnoreCase))throw new Exception("Select a JSON file.");
+  LoadEnvClient();
+  if(clientFromEnv)throw new Exception("Maker is using the OAuth client from .env. Change or remove that line first.");
   var app=Auth.Read(path);
   data.GoogleClient=app.Client;data.GoogleSecret=app.Secret;Save();
   Show("Notice",false);RenderConnections();CheckClient(true);
@@ -80,7 +101,8 @@ public partial class MainUI {
   ShowAIStatus();
   LoadYouTubeKey();
   ShowStatus(L("GoogleStatus"),"google",data.GoogleClient+data.GoogleSecret,"Ready","Not set  ·  needed to upload videos");
-  L("JsonName").Text=String.IsNullOrEmpty(data.GoogleClient)?"Drop JSON here":
+  if(clientEnvError!=null){L("GoogleStatus").Text="●  "+clientEnvError;L("GoogleStatus").Foreground=Ink("#FFB6BE");}
+  L("JsonName").Text=clientFromEnv?"Using the OAuth client from .env":String.IsNullOrEmpty(data.GoogleClient)?"Drop JSON here":
    "Saved client "+data.GoogleClient.Substring(0,Math.Min(12,data.GoogleClient.Length))+"…  ·  select another to replace";
   ShowStatus(L("KeyStatus"),"translate",data.TranslationKey,"Connected","Not set  ·  optional, only for translations");
   var host=E<StackPanel>("SignIns");host.Children.Clear();
@@ -132,7 +154,7 @@ public partial class MainUI {
   },again);
  }
  void CheckConnections(bool again){
-  UpdateKey();
+  UpdateKey();LoadEnvClient();
   CheckOpenAI(again);CheckYouTube(again);CheckClient(again);CheckTranslationKey(again);
   foreach(var ch in data.Channels.ToArray())CheckChannel(ch,again);
   RenderConnections();
