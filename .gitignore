@@ -2,3 +2,14 @@
 .env
 .env.*
 !.env.example
+
+__pycache__/
+*.egg-info/
+.venv/
+# Project-local FFmpeg, shared run history and AI budget
+/tools/
+/.maker/
+# Downloads, generated videos and browser sign-ins
+output/
+.tiktok-browser-profile/
+.instagram-browser-profile/

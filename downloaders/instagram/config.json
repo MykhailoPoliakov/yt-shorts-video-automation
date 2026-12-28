@@ -1,0 +1,15 @@
+{
+  "reels_per_account": 40,
+  "max_accounts_per_run": 12,
+  "min_likes": 5000,
+  "min_score": 1.0,
+  "min_duration_seconds": 4,
+  "max_duration_seconds": 60,
+  "max_clips_per_account": 10,
+  "delay_seconds": 2.0,
+  "blocked_words": [
+    "giveaway", "link in bio", "linkinbio", "promo", "discount code", "use code", "sponsored",
+    "#ad", "paid partnership", "shop now", "order now", "download the app", "dm for promo",
+    "follow for more", "onlyfans", "casino", "betting", "crypto"
+  ]
+}

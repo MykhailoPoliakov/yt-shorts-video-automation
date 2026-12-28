@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "yt-shorts-video-automation"
+version = "0.2.0"
+description = "Download clips, generate YouTube videos and upload them with Maker"
+requires-python = ">=3.10"
+dependencies = ["Pillow>=10", "playwright>=1.50,<2", "yt-dlp"]
+
+[project.scripts]
+yt-maker = "generators.yt_shorts_top_five.yt_maker:main"
+
+[tool.setuptools.packages.find]
+include = ["downloaders*", "generators*", "shared*"]

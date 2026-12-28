@@ -1,57 +1,62 @@
-# Shorts automation
+# YouTube video automation
 
-Find clips, render a ranked Short, and review it for publication with the
-Windows Maker application or the command line.
+Download clips, generate videos and review, upload and schedule them with the
+Windows Maker application.
 
-| Folder | Purpose |
+```text
+downloaders/          content sources, each saving clips plus an info.json
+  tiktok/             themed TikTok clips, checked by GPT
+  instagram/          popular meme reels from accounts you list
+generators/           video formats, each writing to its own output/
+  yt_shorts_top_five/ ranked, quick and story Shorts
+  yt_long_memes/      10-11 minute landscape meme compilations
+maker/                desktop app: sign-ins, generation, review and upload
+shared/               GPT access, settings, history and the daily AI budget
+```
+
+| Folder | Details |
 | --- | --- |
-| [get_data](get_data/README.md) | Search TikTok, review clips with GPT, and download them |
-| [create_video](create_video/README.md) | Run the combined maker or render local clips |
-| [maker_app](maker_app/README.md) | Generate, review and upload videos with Maker |
+| [downloaders/tiktok](downloaders/tiktok/README.md) | TikTok search and clip review |
+| [downloaders/instagram](downloaders/instagram/README.md) | Instagram sign-in and meme accounts |
+| [generators/yt_shorts_top_five](generators/yt_shorts_top_five/README.md) | Ranked Shorts |
+| [generators/yt_long_memes](generators/yt_long_memes/README.md) | Long meme videos |
+| [maker](maker/README.md) | Generate, review and upload videos |
 
 ## Quick start
 
-On Windows, install Python 3.10+ and FFmpeg with `libx264`, AAC and `ffprobe`.
-From the repository root:
+On Windows, install Python 3.10+ and FFmpeg with `libx264`, AAC and `ffprobe`
+(or put `ffmpeg.exe` in a `tools\` folder here). From the repository root:
 
 ```powershell
-py -m venv .\create_video\.venv
-.\create_video\.venv\Scripts\Activate.ps1
-py -m pip install -e .\create_video -r .\get_data\requirements.txt
-py -m playwright install chromium
-py .\create_video\maker.py "Scary Roblox Clips"
-# Or plan 8 videos and confirm/edit the topics before searching:
-py .\create_video\maker.py --auto -c 8 -q
+py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\.venv\Scripts\python.exe -m playwright install chromium
+.\maker\Source\Build.ps1
+.\maker\Maker.exe
 ```
 
 All AI features use GPT-6.3 Astra and need an OpenAI API key. Save it in Maker's
-**Settings**, or add `OPENAI_API_KEY=your-key` to `maker_app\.env`; the command
-line and Maker share that file. An `OPENAI_API_KEY` environment variable takes
+**Settings**, or add `OPENAI_API_KEY=your-key` to `maker\.env`; the command line
+and Maker share that file. An `OPENAI_API_KEY` environment variable takes
 precedence on the command line.
-The finder
-starts a dedicated TikTok browser in the background. Use `-b` for a visible
-window and `-v` for detailed logs. See [batch options](create_video/README.md#find-clips-and-render).
-If TikTok asks, sign in or complete its
-verification yourself. TikTok may still restrict individual downloads.
-Each run creates a uniquely named folder in `create_video\output`
-containing the finished MP4, `metadata.txt` for copying, and structured
-`metadata.json` (title, description, tags and hashtags). Clip count is
-configured in `get_data\config.json`; video settings are in
-`create_video\config.json`.
 
-If upgrading from the previous folder layout, restart terminals to pick up the
-updated FFmpeg PATH. In VS Code, select `create_video\.venv\Scripts\python.exe`
-as the Python interpreter if the old interpreter is still selected.
+The command-line generators:
 
-To use the desktop interface, build and run `maker_app\Maker.exe`
-as described in [Maker setup](maker_app/README.md). Generate one or more
-videos, then open a finished video from the queue to review and publish it.
-Maker never uploads without your confirmation.
+```powershell
+.\.venv\Scripts\python.exe .\generators\yt_shorts_top_five\maker.py "Scary Roblox Clips"
+.\.venv\Scripts\python.exe .\generators\yt_shorts_top_five\maker.py --auto -c 8 -q
+.\.venv\Scripts\python.exe .\downloaders\instagram\instagram_finder.py --login
+.\.venv\Scripts\python.exe .\generators\yt_long_memes\maker.py
+```
 
-The command-line maker does **not** upload automatically. The
-finder selects 8–20-second videos until five clips reach at least 60 seconds;
-GPT checks English speech and screen text, screens for child suitability,
-and generates short labels, an on-screen heading and a distinct YouTube title.
-The renderer uses each complete video and
-keeps the entire picture visible. Review the result and obtain permission
-before publishing. Select the audience and visibility yourself.
+Each video gets its own folder in the generator's `output\`, with the MP4,
+thumbnail, `metadata.txt` for copying and `metadata.json` for Maker. Nothing is
+uploaded automatically: review each video in Maker, confirm you have
+permission for its footage and choose audience and visibility yourself.
+
+Run all tests from the repository root:
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -p "test_*.py"
+.\maker\Source\Build.ps1 -Tests
+```

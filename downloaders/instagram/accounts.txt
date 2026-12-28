@@ -1,0 +1,15 @@
+# Instagram accounts that post meme videos, one per line. Lines starting with # are ignored.
+# Accounts that cannot be read are reported in the log, so remove or replace them.
+memezar
+epicfunnypage
+daquan
+pubity
+vines
+funny
+memes
+9gag
+failarmy
+ladbible
+jesseclips
+fuckjerry
+kalesalad

@@ -11,7 +11,7 @@
 				"-ExecutionPolicy",
 				"Bypass",
 				"-File",
-				".\\maker_app\\Source\\Build.ps1"
+				".\\maker\\Source\\Build.ps1"
 			],
 			"isBackground": false,
 			"problemMatcher": [

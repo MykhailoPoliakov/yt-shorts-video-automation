@@ -1,0 +1,576 @@
+<Grid xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Background="#080808" TextElement.Foreground="#ECECF0" TextElement.FontFamily="Consolas" TextElement.FontSize="14" UseLayoutRounding="True" SnapsToDevicePixels="True">
+ <Grid.Resources>
+ <Style TargetType="Button">
+ <Setter Property="Background" Value="#303137"/><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="BorderThickness" Value="0"/><Setter Property="BorderBrush" Value="#424550"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="14,7"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template">
+ <Setter.Value><ControlTemplate TargetType="Button"><Border x:Name="box" Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}"><ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers>
+ <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="box" Property="Opacity" Value=".8"/></Trigger>
+ <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="box" Property="BorderBrush" Value="#D0D0D0"/><Setter TargetName="box" Property="BorderThickness" Value="1"/></Trigger>
+ <Trigger Property="IsPressed" Value="True"><Setter TargetName="box" Property="Opacity" Value=".62"/></Trigger>
+ <Trigger Property="IsEnabled" Value="False"><Setter TargetName="box" Property="Opacity" Value=".44"/></Trigger>
+ </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style TargetType="Button" x:Key="primary" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="#E6E6E6"/><Setter Property="Foreground" Value="#101010"/><Setter Property="MinHeight" Value="44"/></Style>
+
+ <Style TargetType="TextBlock" x:Key="muted"><Setter Property="Foreground" Value="#A4A5B0"/><Setter Property="TextWrapping" Value="Wrap"/><Setter Property="LineHeight" Value="21"/></Style>
+ <Style TargetType="TextBlock" x:Key="h"><Setter Property="FontSize" Value="17"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Margin" Value="0,0,0,8"/></Style>
+ <Style TargetType="TextBlock" x:Key="label"><Setter Property="Margin" Value="0,12,0,6"/><Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
+ <Style TargetType="Border" x:Key="card"><Setter Property="Background" Value="#121212"/><Setter Property="BorderBrush" Value="#33343B"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="9"/><Setter Property="Padding" Value="18,16"/></Style>
+ <Style TargetType="TextBox"><Setter Property="MinHeight" Value="36"/><Setter Property="Padding" Value="10,6"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Background" Value="#181818"/><Setter Property="BorderBrush" Value="#36373F"/><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="TextBox">
+ <Border BorderBrush="{TemplateBinding BorderBrush}" Background="{TemplateBinding Background}" BorderThickness="1" CornerRadius="6"><ScrollViewer x:Name="PART_ContentHost"/></Border>
+ <ControlTemplate.Triggers><Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="BorderBrush" Value="#D0D0D0"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+ <Style TargetType="ComboBox">
+ <Setter Property="MinHeight" Value="36"/><Setter Property="VerticalContentAlignment" Value="Center"/>
+ <Setter Property="Foreground" Value="#ECECF0"/><Setter Property="ScrollViewer.CanContentScroll" Value="True"/>
+ <Setter Property="MaxDropDownHeight" Value="310"/>
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBox"><Grid>
+  <ToggleButton IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent},Mode=TwoWay}" ClickMode="Press" Focusable="False" Cursor="Hand">
+   <ToggleButton.Template><ControlTemplate TargetType="ToggleButton">
+    <Border Name="Surface" Background="#181818" CornerRadius="6" BorderThickness="1" BorderBrush="#36373F">
+     <Path Stroke="#D4D5DC" StrokeThickness="1.5" Data="M0,0 L5,5 10,0" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,13,0"/>
+    </Border>
+    <ControlTemplate.Triggers>
+     <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#99A8BF"/></Trigger>
+     <Trigger Property="IsChecked" Value="True"><Setter TargetName="Surface" Property="BorderBrush" Value="#D0D0D0"/></Trigger>
+    </ControlTemplate.Triggers>
+   </ControlTemplate></ToggleButton.Template>
+  </ToggleButton>
+  <ContentPresenter IsHitTestVisible="False" Margin="11,4,34,4" HorizontalAlignment="Left" VerticalAlignment="Center" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" ContentTemplateSelector="{TemplateBinding ItemTemplateSelector}"/>
+  <Popup x:Name="PART_Popup" AllowsTransparency="True" Placement="Bottom" Focusable="False" IsOpen="{TemplateBinding IsDropDownOpen}" PopupAnimation="None">
+   <Border BorderBrush="#424550" Background="#202127" BorderThickness="1" Padding="4" Margin="0,2" CornerRadius="6" MinWidth="{TemplateBinding ActualWidth}" MaxHeight="{TemplateBinding MaxDropDownHeight}">
+    <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Contained"/></ScrollViewer>
+   </Border>
+  </Popup>
+ </Grid>
+ <ControlTemplate.Triggers><Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".6"/></Trigger></ControlTemplate.Triggers>
+ </ControlTemplate></Setter.Value></Setter>
+ </Style>
+ <Style TargetType="ComboBoxItem"><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ComboBoxItem"><Border x:Name="Item" Padding="10,7" CornerRadius="4" Background="Transparent"><ContentPresenter/></Border><ControlTemplate.Triggers><Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Item" Property="Background" Value="#393E4B"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter><Setter Property="Padding" Value="10,8"/><Setter Property="MaxWidth" Value="520"/><Setter Property="HorizontalContentAlignment" Value="Left"/></Style>
+
+
+<Style TargetType="Button" x:Key="top" BasedOn="{StaticResource {x:Type Button}}">
+<Setter Property="Background" Value="Transparent"/><Setter Property="Padding" Value="10,8"/><Setter Property="Margin" Value="0,0,5,0"/><Setter Property="FontSize" Value="14"/></Style>
+<Style TargetType="Button" x:Key="link" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Background" Value="Transparent"/><Setter Property="Foreground" Value="#D0D0D0"/><Setter Property="MinHeight" Value="25"/><Setter Property="FontSize" Value="13"/><Setter Property="Padding" Value="6,2"/></Style>
+<Style TargetType="CheckBox"><Setter Property="Foreground" Value="#E2E3EA"/><Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FontSize" Value="14"/></Style>
+<Style TargetType="RadioButton"><Setter Property="Foreground" Value="#ECECF0"/><Setter Property="Margin" Value="0,4"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton"><StackPanel Orientation="Horizontal"><Border Name="Dot" Width="16" Height="16" Margin="0,0,9,0" BorderThickness="1" CornerRadius="8" BorderBrush="#61636D"><Ellipse Name="Tick" Width="6" Height="6"/></Border><ContentPresenter/></StackPanel><ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Dot" Property="Background" Value="#D0D0D0"/><Setter TargetName="Dot" Property="BorderBrush" Value="#D0D0D0"/><Setter TargetName="Tick" Property="Fill" Value="White"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+<Style TargetType="CheckBox" x:Key="switch" BasedOn="{StaticResource {x:Type CheckBox}}">
+ <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+ <StackPanel Orientation="Horizontal" Background="Transparent">
+  <Border Name="Rail" Width="33" Height="19" Padding="3" Background="#464750" CornerRadius="10">
+   <Ellipse Name="Handle" Height="13" Width="13" HorizontalAlignment="Left" Fill="#DCDCE4"/>
+  </Border>
+  <ContentPresenter VerticalAlignment="Center" Margin="9,0,0,0"/>
+ </StackPanel>
+ <ControlTemplate.Triggers>
+  <Trigger Property="IsChecked" Value="True"><Setter TargetName="Rail" Property="Background" Value="#D0D0D0"/><Setter TargetName="Handle" Property="Fill" Value="#101010"/><Setter TargetName="Handle" Property="HorizontalAlignment" Value="Right"/></Trigger>
+  <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value=".45"/></Trigger>
+  <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="#D0D0D0"/></Trigger>
+ </ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter>
+</Style>
+<Style x:Key="icon" TargetType="Button" BasedOn="{StaticResource top}">
+ <Setter Property="FontFamily" Value="Consolas"/><Setter Property="FontSize" Value="13"/>
+ <Setter Property="Foreground" Value="#ACADB8"/><Setter Property="Padding" Value="9,6"/><Setter Property="Margin" Value="2,0"/>
+</Style>
+<Style x:Key="mini" TargetType="TextBlock">
+ <Setter Property="FontSize" Value="12"/><Setter Property="Foreground" Value="#A5A6B1"/><Setter Property="VerticalAlignment" Value="Center"/>
+</Style>
+<Style x:Key="toolLabel" TargetType="TextBlock">
+ <Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="13"/><Setter Property="Margin" Value="0,0,0,7"/>
+</Style>
+<Style TargetType="ScrollBar">
+ <Style.Triggers>
+  <Trigger Property="Orientation" Value="Vertical">
+   <Setter Property="Width" Value="9"/>
+   <Setter Property="Template">
+    <Setter.Value><ControlTemplate TargetType="ScrollBar">
+     <Track x:Name="PART_Track" IsDirectionReversed="True" Orientation="Vertical" Margin="3,1" Width="6">
+      <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+      <Track.Thumb><Thumb><Thumb.Template><ControlTemplate TargetType="Thumb"><Border Background="#484951" CornerRadius="3"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+      <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+     </Track>
+    </ControlTemplate></Setter.Value>
+   </Setter>
+  </Trigger>
+ </Style.Triggers>
+</Style>
+</Grid.Resources>
+<Grid Margin="24,0" MaxWidth="1140">
+ <Grid.RowDefinitions><RowDefinition Height="58"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+ <Border BorderBrush="#2F3036" BorderThickness="0,0,0,1">
+  <DockPanel>
+   <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+    <Button Name="AccountsNav" Style="{StaticResource top}" ToolTip="YouTube channels" Content="Channels"/>
+    <Button Name="SetupNav" Style="{StaticResource top}" Content="Settings"/>
+   </StackPanel>
+   <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+    <Button Name="CreateNav" Style="{StaticResource top}" Content="Shorts"/>
+    <Button Name="DashboardNav" Style="{StaticResource top}" Content="Dashboard"/>
+    <Button Name="PlannerNav" Style="{StaticResource top}" Content="Planner"/>
+    <Button Name="QueueNav" Style="{StaticResource top}"><StackPanel Orientation="Horizontal"><TextBlock Text="Queue"/><TextBlock Name="QueueCount" Foreground="#D0D0D0" Margin="4,0,0,0"/></StackPanel></Button>
+    <Button Name="CalendarNav" Style="{StaticResource top}" Content="Calendar"/>
+    <Button Name="HistoryNav" Style="{StaticResource top}" Content="History"/>
+   </StackPanel>
+  </DockPanel>
+ </Border>
+ <ScrollViewer Grid.Row="1" Name="Scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,18,8,16">
+ <StackPanel>
+ <TextBlock Name="Heading" Style="{StaticResource h}" FontSize="21"/>
+ <TextBlock Name="Subheading" Style="{StaticResource muted}" Margin="0,0,0,15"/>
+ <StackPanel Name="DashboardPage" Visibility="Collapsed"/>
+ <StackPanel Name="PlannerPage" Visibility="Collapsed"/>
+<StackPanel Name="CalendarPage"><DockPanel Margin="0,5,0,18"><StackPanel Orientation="Horizontal" DockPanel.Dock="Right"><Button Name="Prev" Content="‹" FontSize="18"/><Button Name="Today" Margin="8,0" Content="Today"/><Button Name="Next" Content="›" FontSize="18"/></StackPanel><TextBlock Name="Month" FontSize="24" FontWeight="Bold"/></DockPanel>
+<UniformGrid Columns="7" Name="Dates"/><WrapPanel Name="Legend" Margin="5,8,0,15"/><StackPanel Name="Agenda"/></StackPanel>
+
+<StackPanel Name="SetupPage">
+<DockPanel Margin="0,0,0,12">
+ <Button Name="CheckAll" DockPanel.Dock="Right" Content="Check all" Margin="10,0,0,0"/>
+ <TextBlock Style="{StaticResource muted}" VerticalAlignment="Center" Text="All keys and sign-ins in one place. Green means the service accepted it."/>
+</DockPanel>
+<Border Style="{StaticResource card}"><StackPanel>
+<DockPanel><Button Name="GetAstraKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get API key  ↗"/><TextBlock Style="{StaticResource h}" Text="OpenAI API key  /  GPT-6.3 Astra"/></DockPanel>
+<TextBlock Name="AIStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+<TextBlock Style="{StaticResource muted}" Text="Needed for channel design and Shorts. Online generation sends your topic, text and source clips to OpenAI. API charges apply. Saved as OPENAI_API_KEY in the local .env file (plain text)."/>
+<WrapPanel Margin="0,12"><PasswordBox Name="AIKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveAI" Content="Save key" Margin="10,0"/><Button Name="ClearAI" Content="Remove key"/></WrapPanel>
+<CheckBox Name="UseAI" Style="{StaticResource switch}" Content="Generate a description during analysis"/>
+</StackPanel></Border>
+<Border Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
+<DockPanel><Button Name="Help" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Create one  ↗"/><TextBlock Style="{StaticResource h}" Text="Google OAuth client (JSON file)"/></DockPanel>
+<TextBlock Name="GoogleStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+<TextBlock Style="{StaticResource muted}" Text="Needed to upload. It tells Google which app is asking; your sign-in tells Google who you are. Add it once: in Google Cloud, create a Desktop app client and download its JSON."/>
+<Border Name="JsonDrop" AllowDrop="True" Margin="0,12,0,0" CornerRadius="7" Background="#26272E" Padding="10">
+ <DockPanel><Button Name="PickJson" Content="Select JSON" DockPanel.Dock="Right"/>
+ <TextBlock Name="JsonName" TextTrimming="CharacterEllipsis" Margin="6,0" VerticalAlignment="Center"/></DockPanel></Border>
+<WrapPanel Margin="0,8,0,0"><Button Name="Cloud" Style="{StaticResource link}" Content="Enable YouTube Data API v3  ↗"/></WrapPanel>
+</StackPanel></Border>
+<Border Name="GoogleCard" Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
+<TextBlock Style="{StaticResource h}" Text="YouTube channels"/>
+<TextBlock Style="{StaticResource muted}" Margin="0,0,0,10" Text="Sign in with the Google account that owns the channel. Maker takes the channel name from YouTube."/>
+<StackPanel Name="SignIns"/>
+<WrapPanel>
+ <Button Name="Connect" Style="{StaticResource primary}" Content="Sign in with Google"/>
+ <Button Name="CopyAuth" Visibility="Collapsed" Content="Copy sign-in link" Margin="10,0,0,0"/>
+ <Button Name="CancelLogin" Content="Cancel sign-in" Margin="10,0,0,0" Visibility="Collapsed"/>
+</WrapPanel>
+<Expander Header="Sign-in options" Foreground="#D0D0D0" Margin="0,12,0,0">
+ <StackPanel>
+  <CheckBox Name="AnalyticsConsent" Content="Request read-only YouTube Analytics access" Margin="0,8,0,0"/>
+  <CheckBox Name="Manual" Content="Open sign-in link in another browser" Margin="0,12,0,0"/>
+  <StackPanel Name="ProfileRow" Visibility="Collapsed">
+   <TextBlock Text="Browser profile (optional reminder)" Style="{StaticResource label}"/>
+   <TextBox Name="Profile" MaxLength="80"/>
+  </StackPanel>
+ </StackPanel>
+</Expander>
+<WrapPanel Margin="0,8,0,0"><Button Name="GoogleAccess" Style="{StaticResource link}" Content="Google permissions  ↗"/></WrapPanel>
+</StackPanel></Border>
+<Border Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
+<TextBlock Style="{StaticResource h}" Text="Instagram (long meme videos)"/>
+<TextBlock Name="InstagramStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+<TextBlock Style="{StaticResource muted}" Text="Sign in once, in a separate browser window. Use a spare account, because Instagram can restrict accounts that automate. The meme accounts to download from are listed in a text file."/>
+<WrapPanel Margin="0,12,0,0"><Button Name="InstagramSignIn" Style="{StaticResource primary}" Content="Sign in to Instagram"/><Button Name="MemeAccounts" Content="Edit meme accounts" Margin="10,0,0,0"/></WrapPanel>
+</StackPanel></Border>
+<Border Style="{StaticResource card}" Margin="0,12,0,0">
+  <StackPanel Name="YouTubeKeyPanel">
+   <DockPanel>
+    <Button Name="GetYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Get a key  ↗"/>
+    <TextBlock Text="YouTube Data API v3 key" Style="{StaticResource h}"/>
+   </DockPanel>
+   <TextBlock Name="YouTubeKeyStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+   <TextBlock Style="{StaticResource muted}" Text="Optional, only for public data. It cannot upload. Saved as YOUTUBE_API_V3 in the local .env file (plain text)."/>
+   <DockPanel Margin="0,14,0,10">
+    <Button Name="SaveYouTubeKey" DockPanel.Dock="Right" Style="{StaticResource primary}" Margin="10,0,0,0" MinWidth="118" IsEnabled="False" Content="Save key"/>
+    <Grid>
+     <PasswordBox Name="YouTubeKey" AutomationProperties.Name="YouTube API key" Background="#181818" Foreground="White" BorderBrush="#36373F" Padding="10,6" VerticalContentAlignment="Center"/>
+     <TextBlock Name="YouTubeKeyHint" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource muted}" Text="Paste your YouTube API key"/>
+    </Grid>
+   </DockPanel>
+   <StackPanel Orientation="Horizontal" Name="YouTubeKeyActions" Visibility="Collapsed">
+    <Button Name="CheckYouTubeKey" Style="{StaticResource link}" Content="Check key" Margin="0,0,8,0"/>
+    <Button Name="RemoveYouTubeKey" Style="{StaticResource link}" Content="Remove"/>
+   </StackPanel>
+  </StackPanel>
+</Border>
+<Border Style="{StaticResource card}" Margin="0,12,0,0"><StackPanel>
+<TextBlock Style="{StaticResource h}" Text="Google Cloud Translation key"/>
+<TextBlock Name="KeyStatus" Style="{StaticResource muted}" Margin="0,2,0,6"/>
+<TextBlock Style="{StaticResource muted}" Text="Translate titles and descriptions when translation languages are selected. Charges may apply. Stored encrypted for your Windows user."/>
+<WrapPanel Margin="0,12,0,0"><PasswordBox Name="TranslationKey" Background="#2A2B31" Foreground="White" BorderThickness="0" Padding="10" Width="305"/><Button Name="SaveKey" Content="Save key" Margin="10,0"/><Button Name="ClearKey" Content="Remove key"/><Button Name="TranslateConsole" Margin="10,0" Content="API  ↗"/></WrapPanel>
+</StackPanel></Border>
+</StackPanel>
+<StackPanel Name="AccountsPage">
+ <Border Style="{StaticResource card}" Margin="0,0,0,13">
+  <StackPanel>
+   <DockPanel>
+    <Button Name="BrandSettings" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Add OpenAI key  ›"/>
+    <TextBlock Text="Channel design  /  Astra 6.3" Style="{StaticResource h}"/>
+   </DockPanel>
+   <TextBlock Text="What is your channel about?" Style="{StaticResource muted}"/>
+   <DockPanel Name="BrandInputs" Margin="0,9,0,10">
+    <Button Name="BrandGenerate" Content="Generate kit" DockPanel.Dock="Right" Style="{StaticResource primary}"/>
+    <ComboBox Name="BrandLanguage" DockPanel.Dock="Right" Width="130" Margin="10,0" SelectedIndex="0">
+     <ComboBoxItem>English</ComboBoxItem><ComboBoxItem>Русский</ComboBoxItem><ComboBoxItem>Français</ComboBoxItem><ComboBoxItem>Español</ComboBoxItem>
+    </ComboBox>
+    <Grid>
+     <TextBox Name="BrandTopic" MaxLength="240" AutomationProperties.Name="Channel topic"/>
+     <TextBlock Name="BrandHint" Text="e.g. Roblox moments, funny parkour fails" Style="{StaticResource muted}" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    </Grid>
+   </DockPanel>
+   <WrapPanel>
+    <CheckBox Name="BrandImages" IsChecked="True" Content="Avatar + banner" Margin="0,0,16,0"/>
+    <TextBlock Style="{StaticResource mini}" Text="OpenAI API charges apply. Nothing is published automatically."/>
+   </WrapPanel>
+   <DockPanel Name="BrandProgress" Margin="0,8,0,0" Visibility="Collapsed">
+    <Button Name="BrandStop" Content="Stop" DockPanel.Dock="Right"/>
+    <TextBlock Name="BrandProgressText" Style="{StaticResource muted}" VerticalAlignment="Center"/>
+   </DockPanel>
+   <StackPanel Name="BrandDraft" Visibility="Collapsed" Margin="0,14,0,0">
+    <Grid>
+     <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+     <StackPanel>
+      <TextBlock Text="Channel name" Style="{StaticResource label}"/>
+      <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource link}" Name="CopyBrandName" Content="Copy"/><TextBox Name="BrandName" MaxLength="100"/></DockPanel>
+     </StackPanel>
+     <StackPanel Grid.Column="2">
+      <TextBlock Text="Suggested handle" Style="{StaticResource label}"/>
+      <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource link}" Name="CopyBrandHandle" Content="Copy"/><TextBox Name="BrandHandle" MaxLength="31"/></DockPanel>
+     </StackPanel>
+    </Grid>
+    <DockPanel Margin="0,9,0,4"><Button Name="CopyBrandDescription" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Copy"/><CheckBox Name="ApplyDescription" Content="Description" IsChecked="True"/></DockPanel>
+    <TextBox Name="BrandDescription" TextWrapping="Wrap" Height="88" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" MaxLength="1000"/>
+    <DockPanel Margin="0,9,0,4"><Button Name="CopyBrandKeywords" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Copy"/><CheckBox Name="ApplyKeywords" Content="Channel keywords" IsChecked="True"/></DockPanel>
+    <TextBox Name="BrandKeywords" TextWrapping="Wrap" MaxLength="500" MaxHeight="90" VerticalScrollBarVisibility="Auto"/>
+    <Grid Margin="0,16,0,0">
+     <Grid.ColumnDefinitions><ColumnDefinition Width="190"/><ColumnDefinition Width="18"/><ColumnDefinition/></Grid.ColumnDefinitions>
+     <StackPanel>
+      <TextBlock Text="Avatar  ·  800 × 800" Style="{StaticResource toolLabel}"/>
+      <Border Background="#080808" Height="162" CornerRadius="7"><Image Name="BrandAvatar" Stretch="Uniform"/></Border>
+      <WrapPanel Margin="0,6,0,0"><Button Name="CopyBrandAvatar" Style="{StaticResource link}" Content="Copy"/><Button Name="NewAvatar" Style="{StaticResource link}" Content="Generate"/></WrapPanel>
+     </StackPanel>
+     <StackPanel Grid.Column="2">
+      <CheckBox Name="ApplyBanner" Content="Banner  ·  2560 × 1440" Margin="0,0,0,7" IsEnabled="False"/>
+      <Border Background="#080808" Height="162" CornerRadius="7"><Image Name="BrandBanner" Stretch="Uniform"/></Border>
+      <WrapPanel Margin="0,6,0,0"><Button Name="CopyBrandBanner" Style="{StaticResource link}" Content="Copy"/><Button Name="NewBanner" Style="{StaticResource link}" Content="Generate"/></WrapPanel>
+     </StackPanel>
+    </Grid>
+    <CheckBox Name="ApplyWatermark" Content="Also use the avatar as the channel’s video watermark from the start" IsEnabled="False" Margin="0,10,0,4"/>
+    <Expander Header="Optional channel settings" Foreground="#D0D0D0" Margin="0,10,0,8">
+     <StackPanel>
+      <TextBlock Text="Leave blank to keep current values." Style="{StaticResource muted}"/>
+      <UniformGrid Columns="3">
+       <StackPanel Margin="0,0,10,0"><TextBlock Text="Language (en, ru, …)" Style="{StaticResource label}"/><TextBox Name="BrandLang" MaxLength="20"/></StackPanel>
+       <StackPanel Margin="0,0,10,0"><TextBlock Text="Country (US, FR, …)" Style="{StaticResource label}"/><TextBox Name="BrandCountry" MaxLength="2"/></StackPanel>
+       <StackPanel><TextBlock Text="Trailer video ID" Style="{StaticResource label}"/><TextBox Name="BrandTrailer" MaxLength="11"/></StackPanel>
+      </UniformGrid>
+     </StackPanel>
+    </Expander>
+    <TextBlock Style="{StaticResource muted}" Text="Apply checked fields to a connected channel. Set the avatar, name and handle manually in YouTube Studio."/>
+    <DockPanel Margin="0,12,0,0">
+     <Button Name="BrandApply" DockPanel.Dock="Right" Style="{StaticResource primary}" Margin="10,0,0,0" Content="Review &amp; apply"/>
+     <Button Name="BrandStudio" DockPanel.Dock="Right" Margin="10,0,0,0" Content="Studio  ↗"/>
+     <Button Name="SaveBrand" DockPanel.Dock="Right" Margin="10,0,0,0" Content="Save kit"/>
+     <Grid><ComboBox Name="BrandChannel"/><TextBlock Name="BrandChannelHint" Text="Select channel" Foreground="#AAB8C8" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False"/></Grid>
+    </DockPanel>
+   </StackPanel>
+   <TextBlock Name="BrandStatus" Style="{StaticResource muted}" Margin="0,7,0,0" Visibility="Collapsed"/>
+  </StackPanel>
+ </Border>
+ <StackPanel Name="Channels"/>
+ <Button Name="AddChannel" Content="Add a channel or manage keys in Settings  ›" HorizontalAlignment="Left"/>
+</StackPanel>
+<StackPanel Name="QueuePage" Visibility="Collapsed">
+ <StackPanel Name="GeneratedQueue"/>
+ <StackPanel Name="EmptyQueue" Margin="0,65,0,0" HorizontalAlignment="Center">
+  <TextBlock Text="No videos yet" Style="{StaticResource muted}" HorizontalAlignment="Center"/>
+  <Button Name="StartNew" Style="{StaticResource link}" Content="Create a Short" Margin="0,10,0,0"/>
+ </StackPanel>
+ <StackPanel Name="Jobs"/>
+</StackPanel>
+</StackPanel></ScrollViewer>
+<Grid Grid.Row="1" Name="NewPage" Margin="0,20,0,20">
+ <Grid.ColumnDefinitions><ColumnDefinition Width="36*"/><ColumnDefinition Width="30"/><ColumnDefinition Width="64*"/></Grid.ColumnDefinitions>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Viewbox Stretch="Uniform" StretchDirection="Both">
+   <Border Width="306" Height="544" Name="FileDrop" AllowDrop="False" CornerRadius="10" Background="#080808" BorderBrush="#34353C" BorderThickness="1">
+    <Grid ClipToBounds="True">
+     <Image Name="Frame" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+     <Grid Name="DropPrompt">
+      <Grid Margin="18">
+       <Path Stroke="#454650" StrokeThickness="1.5" StrokeLineJoin="Round" Data="M 0,19 L 0,0 19,0 M 249,0 L 268,0 268,19 M 0,487 L 0,506 19,506 M 249,506 L 268,506 268,487"/>
+       <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+        <Button Name="PickFile" Content="Select video" Visibility="Collapsed"/>
+        <TextBlock Text="Your video will appear here" Style="{StaticResource mini}" HorizontalAlignment="Center" Margin="0,9,0,0"/>
+       </StackPanel>
+      </Grid>
+      <Grid Visibility="{Binding ElementName=StudioPanel,Path=Visibility}" IsHitTestVisible="False">
+       <Grid.Clip><RectangleGeometry Rect="0,0,304,542" RadiusX="9" RadiusY="9"/></Grid.Clip>
+       <Grid.Background>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+         <GradientStop Color="#1C2029" Offset="0"/><GradientStop Color="#383E4C" Offset=".5"/><GradientStop Color="#16181E" Offset="1"/>
+        </LinearGradientBrush>
+       </Grid.Background>
+       <Image Name="StylePreview" Source="{Binding ElementName=MakerTextStyle,Path=SelectedItem.Preview}" Stretch="UniformToFill" RenderOptions.BitmapScalingMode="HighQuality"/>
+       <TextBlock Text="Style preview" Foreground="#C3C4CF" FontSize="12" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,20"/>
+      </Grid>
+     </Grid>
+     <Button Name="ApplyClip" Visibility="Collapsed" Content="Refresh preview" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     <Button Name="PreviewMovie" Visibility="Collapsed" Background="#C0101116" Padding="13" MinWidth="52" MinHeight="52" HorizontalAlignment="Center" VerticalAlignment="Center" ToolTip="Play completed MP4" AutomationProperties.Name="Watch Short">
+      <TextBlock Text="Watch"/>
+     </Button>
+    </Grid>
+   </Border>
+  </Viewbox>
+  <DockPanel Grid.Row="1" Margin="1,11,1,0">
+   <TextBlock Name="ClipTime" DockPanel.Dock="Right" FontFamily="Consolas" Text="00:00" Foreground="#C3C4CF" VerticalAlignment="Center"/>
+   <TextBlock Style="{StaticResource mini}" Text="9:16   ·   1080 × 1920   ·   30 fps"/>
+  </DockPanel>
+ </Grid>
+ <Grid Grid.Column="2">
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <Border Background="#121212" Padding="3" CornerRadius="8" Margin="0,0,0,16">
+   <StackPanel>
+   <UniformGrid Columns="2">
+    <Button Name="CutTab" Content="Create" MinHeight="33"/>
+    <Button Name="PostTab" Content="Review" MinHeight="33"/>
+   </UniformGrid>
+   </StackPanel>
+  </Border>
+  <ScrollViewer Grid.Row="1" Name="Workspace" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+   <StackPanel Margin="0,0,5,0">
+    <StackPanel Name="StudioPanel">
+     <TextBlock Text="Destination" Style="{StaticResource toolLabel}"/>
+     <DockPanel Name="SlotHint" Visibility="Collapsed" Margin="0,0,0,5">
+      <Button Name="ClearSlot" Content="Detach" Style="{StaticResource link}" DockPanel.Dock="Right"/>
+      <TextBlock Name="SlotLabel" Style="{StaticResource muted}"/>
+     </DockPanel>
+     <DockPanel Margin="0,0,0,12">
+      <Button Name="SaveRecipe" DockPanel.Dock="Right" Content="Save profile" Margin="8,0,0,0"/>
+      <ComboBox Name="MakerChannel" SelectedValuePath="Id" AutomationProperties.Name="Draft destination"/>
+     </DockPanel>
+     <TextBlock Text="Topic" Style="{StaticResource toolLabel}"/>
+     <TextBox Name="MakerTopic" ToolTip="Optional topic. Leave empty to choose a Roblox topic automatically."/>
+     <TextBlock Text="Optional topic; leave blank for automatic selection" Style="{StaticResource mini}" Margin="0,5,0,8"/>
+     <Grid Margin="0,4,0,12">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="85"/><ColumnDefinition/><ColumnDefinition Width="94"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,10,0"><TextBlock Text="Videos" Style="{StaticResource toolLabel}"/>
+       <TextBox Name="MakerCount" Text="1" MaxLength="3"/></StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Text="Format" Style="{StaticResource toolLabel}"/>
+       <ComboBox Name="MakerFormat" SelectedValuePath="Id"/></StackPanel>
+      <StackPanel Grid.Column="2"><TextBlock Text="Workers" Style="{StaticResource toolLabel}"/>
+       <ComboBox Name="MakerWorkers" SelectedIndex="0" ToolTip="Parallel clips per video">
+        <ComboBoxItem>1</ComboBoxItem><ComboBoxItem>2</ComboBoxItem><ComboBoxItem>3</ComboBoxItem><ComboBoxItem>4</ComboBoxItem>
+       </ComboBox></StackPanel>
+     </Grid>
+     <TextBlock Text="Text style" Style="{StaticResource toolLabel}" Margin="0,4,0,7"/>
+     <ListBox Name="MakerTextStyle" SelectedValuePath="Id" AutomationProperties.Name="Video text style"
+              Background="Transparent" BorderThickness="0" Padding="0" Margin="-4,0,-4,16"
+              ScrollViewer.HorizontalScrollBarVisibility="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled">
+      <ListBox.ItemsPanel><ItemsPanelTemplate><UniformGrid Columns="3"/></ItemsPanelTemplate></ListBox.ItemsPanel>
+      <ListBox.ItemContainerStyle>
+       <Style TargetType="ListBoxItem">
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="AutomationProperties.Name" Value="{Binding Title}"/>
+        <Setter Property="Template"><Setter.Value>
+         <ControlTemplate TargetType="ListBoxItem">
+          <Border Name="Tile" CornerRadius="7" Background="#181818" BorderBrush="#36373F" BorderThickness="1" Margin="4,0" Padding="5">
+           <StackPanel>
+            <Image Source="{Binding Heading}" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,8,0,3">
+             <Ellipse Name="Mark" Width="9" Height="9" Stroke="#777885" Margin="0,0,7,0"/>
+             <TextBlock Name="Label" Text="{Binding Title}" Foreground="#BFC0CA" FontSize="13"/>
+            </StackPanel>
+           </StackPanel>
+          </Border>
+          <ControlTemplate.Triggers>
+           <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tile" Property="BorderBrush" Value="#90919B"/></Trigger>
+           <Trigger Property="IsSelected" Value="True">
+            <Setter TargetName="Tile" Property="BorderBrush" Value="#ECECF0"/>
+            <Setter TargetName="Tile" Property="Background" Value="#27272C"/>
+            <Setter TargetName="Label" Property="Foreground" Value="White"/>
+            <Setter TargetName="Mark" Property="Stroke" Value="White"/>
+            <Setter TargetName="Mark" Property="Fill" Value="White"/>
+           </Trigger>
+           <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Tile" Property="Opacity" Value=".6"/></Trigger>
+          </ControlTemplate.Triggers>
+         </ControlTemplate>
+        </Setter.Value></Setter>
+       </Style>
+      </ListBox.ItemContainerStyle>
+     </ListBox>
+     <Expander Header="Editing &amp; source audio" Foreground="#D0D0D0" Margin="0,0,0,12">
+      <StackPanel Margin="0,8,0,0">
+       <UniformGrid Columns="2">
+        <CheckBox Name="OptNormalize" Content="Normalize loudness" Margin="0,5"/>
+        <CheckBox Name="OptDynamic" Content="Dynamic overlays" Margin="0,5"/>
+        <CheckBox Name="OptNarrate" Content="Local narration" Margin="0,5"/>
+        <CheckBox Name="OptSubtitles" Content="Commentary captions" Margin="0,5"/>
+        <CheckBox Name="OptMute" Content="Mute source audio" Margin="0,5"/>
+        <CheckBox Name="OptSmart" Content="Rank by motion" Margin="0,5"/>
+       </UniformGrid>
+       <TextBlock Style="{StaticResource muted}" Text="Captions follow the commentary, not the original speech. Review rights for every source." FontSize="12" Margin="0,5,0,0"/>
+      </StackPanel>
+     </Expander>
+     <DockPanel Margin="0,0,0,12">
+      <Button Name="PickBundle" DockPanel.Dock="Right" Content="Local clips" Margin="8,0,0,0" ToolTip="Choose a folder of MP4 clips or an info.json bundle"/>
+      <Button Name="ClearBundle" DockPanel.Dock="Right" Content="Clear" Visibility="Collapsed" Style="{StaticResource link}"/>
+     <TextBlock Name="InputBundle" Text="Source: TikTok + Astra 6.3" Style="{StaticResource muted}" VerticalAlignment="Center"/>
+     </DockPanel>
+     <WrapPanel>
+      <Button Name="MakerStart" Content="Generate" Style="{StaticResource primary}"/>
+      <Button Name="MakerAll" Content="Generate for all channels" Margin="8,0,0,0" Visibility="Collapsed" ToolTip="Make videos for every channel that has a theme"/>
+      <Button Name="ImportReady" Content="Review local MP4" Margin="8,0,0,0" ToolTip="Open a finished Short without contacting an AI service"/>
+      <Button Name="MakerStop" Content="Stop" Margin="8,0,0,0" Visibility="Collapsed"/>
+     </WrapPanel>
+     <Expander Name="MakerLogPanel" Header="Generation log" Visibility="Collapsed" Margin="0,12,0,14">
+      <StackPanel>
+       <CheckBox Name="DetailedLog" Style="{StaticResource switch}" Content="Detailed log" ToolTip="Show debugging details. You can switch at any time." HorizontalAlignment="Left" Margin="0,8,0,0"/>
+       <TextBox Name="MakerLog" IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Height="140" Margin="0,6,0,0" VerticalContentAlignment="Top"/>
+      </StackPanel>
+     </Expander>
+     <Expander Name="ManualEditor" Header="Manual editor" Foreground="#D0D0D0" Visibility="Collapsed">
+     <StackPanel>
+     <DockPanel Name="SourceRow" Margin="0,0,0,14" Visibility="Collapsed">
+      <Button DockPanel.Dock="Right" Name="ReplaceFile" Content="Replace" Style="{StaticResource link}"/>
+      <Button DockPanel.Dock="Right" Name="EditPath" Style="{StaticResource link}" Content="Path"/>
+      <StackPanel VerticalAlignment="Center">
+       <TextBlock Name="FileLabel" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+       <TextBlock Name="FileHint" Style="{StaticResource mini}" TextTrimming="CharacterEllipsis" Margin="0,2,0,0"/>
+      </StackPanel>
+     </DockPanel>
+     <Grid Name="PathRow" Margin="0,0,0,14">
+      <TextBox Name="VideoPath" FontSize="13"/>
+      <TextBlock Name="PathHint" Margin="11,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" FontSize="13" Text="Video path" Foreground="#999AA6"/>
+     </Grid>
+     <Grid Name="ClipControls">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="2.4*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,10,0"><TextBlock Style="{StaticResource toolLabel}" Text="Start, s"/><TextBox Name="ClipStart" Text="0" MaxLength="12" ToolTip="Start time in seconds"/></StackPanel>
+      <StackPanel Grid.Column="1" Margin="0,0,10,0"><TextBlock Style="{StaticResource toolLabel}" Text="Length, s"/><TextBox Name="ClipLength" Text="180" MaxLength="7" ToolTip="Up to 180 seconds or the end of the video"/></StackPanel>
+      <StackPanel Grid.Column="2">
+       <TextBlock Style="{StaticResource toolLabel}" Text="Framing 9:16"/>
+       <ComboBox Name="Framing" SelectedIndex="0">
+        <ComboBoxItem>Fit with background</ComboBoxItem><ComboBoxItem>Center crop</ComboBoxItem>
+       </ComboBox>
+      </StackPanel>
+      <Button Grid.Column="3" Name="Analyze" Style="{StaticResource link}" VerticalAlignment="Bottom" Margin="6,0,0,0" Content="Refresh"/>
+     </Grid>
+     <Border Height="1" Background="#303137" Margin="0,19,0,16"/>
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="85"/></Grid.ColumnDefinitions>
+      <StackPanel Margin="0,0,12,0">
+       <TextBlock Style="{StaticResource toolLabel}" Text="Voice"/>
+       <DockPanel><Button DockPanel.Dock="Right" Name="Listen" Content="Listen" Style="{StaticResource link}" Margin="6,0,0,0" Visibility="Collapsed"/><ComboBox Name="Voice"/></DockPanel>
+      </StackPanel>
+      <StackPanel Grid.Column="1">
+       <TextBlock Style="{StaticResource toolLabel}" Text="Language"/>
+       <TextBox Name="Lang" Text="en" MaxLength="15" ToolTip="Speech and text language, e.g. en or de"/>
+      </StackPanel>
+     </Grid>
+     <WrapPanel Margin="0,16,0,16">
+      <CheckBox Name="Burn" Style="{StaticResource switch}" Content="Burn subtitles" Margin="0,2,21,2"/>
+      <CheckBox Name="Mix" Style="{StaticResource switch}" Content="Background 15%" ToolTip="Mix voice with original audio" Margin="0,2,0,2" Visibility="Collapsed"/>
+     </WrapPanel>
+     <DockPanel Margin="0,0,0,6">
+      <Button DockPanel.Dock="Right" Name="WriteScript" Content="AI script" Style="{StaticResource link}" ToolTip="Generate a script from the clip with OpenAI"/>
+      <TextBlock Text="Script" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"/>
+     </DockPanel>
+     <Grid>
+      <TextBox Name="Script" VerticalScrollBarVisibility="Auto" TextWrapping="Wrap" Height="120" AcceptsReturn="True" VerticalContentAlignment="Top" MaxLength="20000" Padding="12,10"/>
+      <TextBlock Name="ScriptHint" Text="Transcription or script" Foreground="#989AA7" Margin="13,11" IsHitTestVisible="False"/>
+     </Grid>
+     </StackPanel>
+     </Expander>
+    </StackPanel>
+    <StackPanel Name="PublishPanel" Visibility="Collapsed">
+     <Grid Margin="0,0,0,13"><ComboBox Name="ChannelPick"/><TextBlock Name="NoChannel" Text="No channel connected" Margin="12,0" VerticalAlignment="Center" IsHitTestVisible="False" Foreground="#AAB8C8"/></Grid>
+     <TextBlock Name="BindingLabel" Style="{StaticResource muted}" Margin="0,0,0,8"/>
+     <Border Name="Fields">
+      <StackPanel>
+       <DockPanel Margin="0,0,0,8"><Button Name="EditMetadata" DockPanel.Dock="Right" Style="{StaticResource link}" Content="Edit details"/>
+        <TextBlock Text="Video details" Style="{StaticResource toolLabel}"/></DockPanel>
+       <DockPanel Margin="0,0,0,6"><TextBlock Name="TitleCount" DockPanel.Dock="Right" Text="0 / 100" Style="{StaticResource mini}"/><TextBlock Text="Title" FontWeight="SemiBold"/></DockPanel>
+       <TextBox Name="Title" MaxLength="100" IsReadOnly="True"/>
+       <DockPanel Margin="0,10,0,6"><Button DockPanel.Dock="Right" Name="RefreshDesc" Style="{StaticResource link}" Content="Refresh" Visibility="Collapsed"/><TextBlock Text="Description" FontWeight="SemiBold" VerticalAlignment="Center"/></DockPanel>
+       <TextBox Name="Desc" IsReadOnly="True" TextWrapping="Wrap" Height="91" AcceptsReturn="True" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"/>
+       <TextBlock Name="Bytes" Style="{StaticResource mini}" Text="0 / 5000 bytes" HorizontalAlignment="Right" Margin="0,3,0,0"/>
+       <Border Name="ImageDrop" AllowDrop="False" Background="Transparent">
+        <DockPanel Margin="0,6">
+         <Button Name="RemoveImage" DockPanel.Dock="Right" Content="Remove" Style="{StaticResource link}" Visibility="Collapsed"/>
+         <Button Name="PickImage" DockPanel.Dock="Right" Content="Select" Style="{StaticResource link}" Visibility="Collapsed"/>
+         <Image Name="Thumb" Height="43" MaxWidth="68" Stretch="Uniform" Margin="0,0,10,0"/>
+         <StackPanel VerticalAlignment="Center"><TextBlock Text="Thumbnail" FontWeight="SemiBold"/><TextBlock Name="ImageHint" Style="{StaticResource mini}" Text="Selected by YouTube"/></StackPanel>
+        </DockPanel>
+       </Border>
+       <ComboBox Name="Audience" SelectedIndex="0" Margin="0,8,0,12"><ComboBoxItem>Select audience</ComboBoxItem><ComboBoxItem>Not made for kids</ComboBoxItem><ComboBoxItem>Made for kids</ComboBoxItem></ComboBox>
+       <Expander Header="Sources and permissions" Name="RightsPanel" Foreground="#D0D0D0" IsExpanded="True" Margin="0,0,0,10">
+        <StackPanel>
+         <TextBlock Name="RightsSources" Style="{StaticResource muted}" Margin="0,6" FontSize="12"/>
+         <TextBlock Text="Evidence for video and sound (ownership, licence or permission)" Style="{StaticResource muted}" FontSize="12"/>
+         <TextBox Name="RightsProof" MaxLength="3000" TextWrapping="Wrap" AcceptsReturn="True" MinHeight="52" MaxHeight="120" VerticalScrollBarVisibility="Auto" Margin="0,6"/>
+         <CheckBox Name="RightsOK"><TextBlock TextWrapping="Wrap" Text="I reviewed every clip and have video and audio rights."/></CheckBox>
+        </StackPanel>
+       </Expander>
+      </StackPanel>
+     </Border>
+     <WrapPanel Margin="0,3,0,6"><RadioButton Name="Timed" GroupName="Plan" IsChecked="True" Content="Scheduled" Margin="0,4,22,4"/><RadioButton Name="Now" GroupName="Plan" Content="Now"/></WrapPanel>
+     <TextBlock Text="Select visibility for immediate upload" Style="{StaticResource mini}" Margin="0,0,0,4"/>
+     <ComboBox Name="Mode" SelectedIndex="-1" Margin="0,4,0,0"><ComboBoxItem Visibility="Collapsed">Scheduled</ComboBoxItem><ComboBoxItem>Private</ComboBoxItem><ComboBoxItem>Unlisted</ComboBoxItem><ComboBoxItem>Public</ComboBoxItem></ComboBox>
+     <StackPanel Name="Schedule">
+      <DockPanel>
+       <TextBox Name="Hour" Width="92" Text="21:00" DockPanel.Dock="Right" Margin="10,0,0,0"/>
+       <Border Background="#181818" Padding="6,3" CornerRadius="8"><DatePicker Name="Day" Language="en-US" Height="34" BorderThickness="0" Background="Transparent" Foreground="White">
+<DatePicker.Resources><Style TargetType="DatePickerTextBox"><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="DatePickerTextBox"><Border Background="#181818" Padding="4,0"><ScrollViewer Name="PART_ContentHost" VerticalAlignment="Center"/></Border></ControlTemplate></Setter.Value></Setter><Setter Property="Foreground" Value="White"/></Style></DatePicker.Resources></DatePicker></Border>
+
+      </DockPanel>
+      <ComboBox Name="Zone" Margin="0,7,0,0" FontSize="12"/>
+      <DockPanel Margin="0,10,0,2">
+       <TextBlock Name="LeadNumber" Foreground="#D0D0D0" DockPanel.Dock="Right" Margin="10,0,0,0"/>
+       <TextBlock Text="Upload before" Style="{StaticResource mini}" Margin="0,0,10,0"/>
+       <Slider Name="Lead" Minimum="5" Maximum="120" Value="15" TickFrequency="5" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" Foreground="#D0D0D0" Height="24">
+<Slider.Template><ControlTemplate TargetType="Slider"><Grid Background="Transparent">
+<Track Name="PART_Track">
+<Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border CornerRadius="2" Height="4" Background="#D0D0D0"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.DecreaseRepeatButton>
+<Track.Thumb><Thumb Width="15" Height="15"><Thumb.Template><ControlTemplate TargetType="Thumb"><Ellipse Fill="#D0D0D0"/></ControlTemplate></Thumb.Template></Thumb></Track.Thumb>
+<Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge"><RepeatButton.Template><ControlTemplate TargetType="RepeatButton"><Border CornerRadius="2" Height="4" Background="#494C56"/></ControlTemplate></RepeatButton.Template></RepeatButton></Track.IncreaseRepeatButton>
+</Track></Grid></ControlTemplate></Slider.Template></Slider>
+
+      </DockPanel>
+      <TextBlock Name="WhenText" Style="{StaticResource muted}" Margin="0,3,0,0" FontSize="12"/>
+     </StackPanel>
+     <Expander Header="Channel settings and tags" Foreground="#D4D3DE" Margin="0,14,0,12">
+      <StackPanel Name="Advanced">
+       <TextBlock Style="{StaticResource label}" Text="Category"/><ComboBox Name="Category"/>
+       <TextBlock Text="Playlist" Style="{StaticResource label}"/><ComboBox Name="Playlist"/>
+       <TextBlock Style="{StaticResource label}" Text="Tags"/><TextBox Name="Tags" IsReadOnly="True" TextWrapping="Wrap" AcceptsReturn="True" Height="54" VerticalContentAlignment="Top"/>
+       <TextBlock Name="TagCount" Style="{StaticResource mini}" Text="0 / 500" HorizontalAlignment="Right" Margin="0,3,0,0"/>
+       <TextBlock Text="Altered or synthetic content" TextWrapping="Wrap" Style="{StaticResource label}"/>
+       <ComboBox Name="Artificial" SelectedIndex="0"><ComboBoxItem>Unspecified</ComboBoxItem><ComboBoxItem>No</ComboBoxItem><ComboBoxItem>Yes</ComboBoxItem></ComboBox>
+       <CheckBox Name="Notify" Style="{StaticResource switch}" Content="Notify subscribers" Margin="0,12,0,0"/>
+       <TextBlock Style="{StaticResource label}" Text="Translation languages"/><TextBox Name="Targets"/>
+       <Button Name="Defaults" Margin="0,12,0,0" Content="Save channel settings"/>
+      </StackPanel>
+     </Expander>
+    </StackPanel>
+   </StackPanel>
+  </ScrollViewer>
+  <StackPanel Grid.Row="2" Margin="0,10,5,0">
+   <ProgressBar Name="MediaProgress" IsIndeterminate="True" Height="3" Margin="0,0,0,6" Visibility="Collapsed" Foreground="#D0D0D0" Background="#36343E" BorderThickness="0"/>
+   <DockPanel Margin="0,0,0,10">
+    <Button Name="StopMedia" DockPanel.Dock="Right" Content="Stop" Style="{StaticResource link}" Visibility="Collapsed"/>
+    <TextBlock Name="StudioStatus" Style="{StaticResource muted}" FontSize="13" VerticalAlignment="Center" Text="Up to 3 minutes · MP4"/>
+   </DockPanel>
+   <DockPanel Name="ExportBar">
+    <Button Name="ShowFolder" DockPanel.Dock="Right" Content="Folder" Margin="8,0,0,0" ToolTip="Show completed file" AutomationProperties.Name="Show file" Visibility="Collapsed"/>
+    <Button Name="Render" Style="{StaticResource primary}" Content="Render Short"/>
+   </DockPanel>
+   <StackPanel Name="SubmitBar" Visibility="Collapsed">
+    <Button Name="Submit" Style="{StaticResource primary}" Content="Review and schedule"/>
+    <Button Name="AbortEdit" Content="Cancel reschedule" Visibility="Collapsed" Margin="0,5,0,0"/>
+    <TextBlock Name="Explain" Style="{StaticResource muted}" FontSize="12" Margin="0,4,0,0"/>
+   </StackPanel>
+  </StackPanel>
+ </Grid>
+</Grid>
+<Border Name="Notice" Grid.Row="2" Visibility="Collapsed" Padding="12,8" Margin="0,0,0,14" CornerRadius="6">
+ <DockPanel><Button Name="CloseNotice" DockPanel.Dock="Right" Background="Transparent" Padding="9,1" MinHeight="22" Content="×"/><TextBlock Name="NoticeText" TextWrapping="Wrap" VerticalAlignment="Center" Margin="0,0,6,0"/></DockPanel>
+</Border>
+</Grid>
+</Grid>
